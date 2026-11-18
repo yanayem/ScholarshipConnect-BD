@@ -194,6 +194,7 @@ The platform offers a premium tier that users can unlock via two methods:
 - **Architecture**: **RESTful API** powered by Django REST Framework (DRF) with OpenAPI/Swagger (`drf-spectacular`).
 - **Database**: **MongoDB Atlas** (NoSQL Cloud Database for flexible data schemas).
 - **Database Connector**: **Djongo** (Seamlessly maps Django ORM to MongoDB).
+- **Deployment & Runtime**: Production on Render pinned to **Python 3.11** runtime (`runtime.txt`) with custom Django 3.2 context compatibility patches.
 - **Auth Verification**: Custom middleware verifying **Firebase ID Tokens** (`FirebaseAuthentication`).
 - **AI Multi-Provider Engine**: Resilient LLM fallback chain supporting **xAI (Grok)**, **Groq**, **Google Gemini**, and **Pollinations AI** with automatic API key rotation and model failover.
 
