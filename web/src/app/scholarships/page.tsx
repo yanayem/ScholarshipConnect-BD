@@ -155,14 +155,14 @@ function ScholarshipListContent() {
           </div>
         </header>
 
-        {/* NLP Semantic Search Banner */}
+        {/* Smart Search Banner */}
         <div className="mb-8 p-4 sm:p-5 bg-gradient-to-r from-primary/10 via-teal-50 to-emerald-50/50 border border-primary/20 rounded-2xl shadow-xs">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1">
               <Bot className="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary" size={20} />
               <input
                 type="text"
-                placeholder="NLP Smart Search: e.g. 'I want master scholarship in Germany for CSE with IELTS 6.5'..."
+                placeholder="Smart Search: e.g. 'I want master scholarship in Germany for CSE with IELTS 6.5'..."
                 className="w-full pl-11 pr-4 py-3 bg-white border border-primary/20 rounded-xl outline-none focus:ring-2 focus:ring-primary/30 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-xs"
                 value={nlpQuery}
                 onChange={(e) => setNlpQuery(e.target.value)}
@@ -177,12 +177,12 @@ function ScholarshipListContent() {
               onClick={handleApplyFilters}
               className="px-6 py-3 bg-primary text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-primary/90 transition-all shadow-sm flex items-center justify-center gap-2"
             >
-              <Sparkles size={16} />
-              AI Search
+              <Search size={16} />
+              Search
             </button>
           </div>
           <p className="text-[11px] text-slate-500 mt-2 font-medium flex items-center gap-1.5 pl-1">
-            <Sparkles size={12} className="text-primary" /> Powered by NLP vector search to understand your natural requests and match requirements like IELTS, field & country automatically.
+            <Sparkles size={12} className="text-primary" /> Understands your natural requests and automatically matches requirements like IELTS, field & country.
           </p>
         </div>
 
@@ -296,7 +296,6 @@ function ScholarshipListContent() {
                 <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-widest">
                   Your IELTS Score
                 </label>
-                <span className="text-[10px] text-primary font-bold bg-primary/10 px-1.5 py-0.5 rounded">NLP Filter</span>
               </div>
               <div className="relative">
                 <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
