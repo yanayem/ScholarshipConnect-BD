@@ -431,8 +431,8 @@ function ScholarshipListContent() {
               </p>
             )}
 
-            {/* Scholarship Cards: Only show skeleton pulse when first loading and no data cached yet */}
-            {isLoading && scholarships.length === 0 ? (
+            {/* Scholarship Cards: Show skeleton only when truly no cached data available */}
+            {!data && isLoading ? (
               <div className="space-y-4">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <div key={i} className="h-28 border border-slate-100 rounded-2xl animate-pulse bg-slate-50/50"></div>
