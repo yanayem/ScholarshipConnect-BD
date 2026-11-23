@@ -8,7 +8,7 @@ import { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, TextInput, ScrollView,
   TouchableOpacity, StyleSheet, StatusBar, RefreshControl, Platform,
-  ActivityIndicator
+  ActivityIndicator, Linking
 } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -22,7 +22,24 @@ import ScholarshipCard from '../../../components/cards/ScholarshipCard';
 const COUNTRIES = ['All', 'Japan', 'UK', 'Germany', 'Europe', 'Australia', 'Korea', 'USA', 'China', 'Turkey', 'Canada'];
 const LEVELS = ['All', 'Bachelors', 'Masters', 'PhD', 'Diploma'];
 const FIELDS = ['All', 'Engineering', 'STEM', 'Arts', 'Business', 'Medicine', 'Social Science', 'Computer Science'];
-const FUNDING = ['All', 'Full Fund', 'Partial', 'Tuition Only'];
+const FUNDING = ['All', 'Full Funded', 'Partial Funded', 'Self Funded', 'Other'];
+
+const detectFundingType = (item) => {
+  if (item?.funding_type) return item.funding_type;
+  const text = `${item?.amount || ''} ${item?.title || ''} ${item?.description || ''}`.toLowerCase();
+  if (text.includes('fully funded') || text.includes('full funded') || text.includes('full tuition') || text.includes('100%')) {
+    return 'Full Funded';
+  }
+  if (text.includes('self funded') || text.includes('self-funded')) {
+    return 'Self Funded';
+  }
+  if (text.includes('partial') || text.includes('stipend') || text.includes('waiver') || text.includes('up to $') || text.includes('grant')) {
+    return 'Partial Funded';
+  }
+  return 'Other';
+};
+
+const stripHtml = (html) => (html || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 export default function ScholarshipsScreen() {
   const { search: initialSearch, country: initialCountry } = useLocalSearchParams();
@@ -69,22 +86,84 @@ export default function ScholarshipsScreen() {
       setLoading(true);
     }
 
-    // 2. Refresh from API in the background
+    // 2. Refresh from API + Live External Feeds in the background
     try {
-      const [scholarRes, profileRes] = await Promise.all([
+      const [scholarRes, profileRes, grudgedRes, oppRes] = await Promise.allSettled([
         apiService.getScholarships(),
-        apiService.getProfile()
+        apiService.getProfile(),
+        fetch('https://scholarships.grudged.io/api/scholarships?limit=25').then(r => r.json()),
+        fetch('https://opportunitiescorners.com/wp-json/wp/v2/posts?search=scholarship&per_page=30').then(r => r.json()),
       ]);
 
-      if (scholarRes.ok) {
-        const data = Array.isArray(scholarRes.data) ? scholarRes.data : (scholarRes.data?.results || []);
-        setScholarships(data);
-        cacheService.set('scholarships_list', data, 15); // Cache for 15 mins
+      const backendList =
+        scholarRes.status === 'fulfilled' && scholarRes.value?.ok
+          ? (Array.isArray(scholarRes.value.data) ? scholarRes.value.data : (scholarRes.value.data?.results || []))
+          : [];
+
+      const liveList = [];
+      if (oppRes.status === 'fulfilled' && Array.isArray(oppRes.value)) {
+        for (const p of oppRes.value) {
+          const title = stripHtml(p?.title?.rendered || '');
+          if (!title) continue;
+          const summary = stripHtml(p?.excerpt?.rendered || '');
+          const ft = detectFundingType({ title, description: summary });
+          liveList.push({
+            id: `live-opp-${p.id}`,
+            title,
+            provider: 'International Scholarship Feed',
+            country: 'International',
+            amount: ft,
+            funding_type: ft,
+            level: 'All Levels',
+            deadline: null,
+            description: summary,
+            official_link: p.link || '',
+            is_external: true,
+          });
+        }
       }
 
-      if (profileRes.ok) {
-        setUserProfile(profileRes.data);
-        cacheService.set('user_profile', profileRes.data, 30); // Cache for 30 mins
+      if (grudgedRes.status === 'fulfilled' && Array.isArray(grudgedRes.value?.results)) {
+        for (const s of grudgedRes.value.results) {
+          if (!s?.name) continue;
+          const amountStr = s?.award?.amount_max
+            ? `Up to $${Number(s.award.amount_max).toLocaleString()} ${s.award.currency || 'USD'}`
+            : (s?.award?.basis || 'Merit Award');
+          const ft = detectFundingType({ title: s.name, description: s.summary, amount: amountStr });
+          liveList.push({
+            id: `live-grudged-${s.id}`,
+            title: s.name,
+            provider: s.sponsor || 'Open Scholarships',
+            country: 'USA / International',
+            amount: amountStr,
+            funding_type: ft,
+            level: 'Undergraduate / Graduate',
+            deadline: typeof s.deadline === 'object' && s.deadline !== null ? (s.deadline.date || s.deadline.type || null) : (s.deadline || null),
+            description: s.summary || '',
+            official_link: s.url || s.application_url || '',
+            is_external: true,
+          });
+        }
+      }
+
+      const seen = new Set();
+      const merged = [];
+      for (const item of [...backendList, ...liveList]) {
+        const key = (item.title || '').toLowerCase().trim();
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          merged.push(item);
+        }
+      }
+
+      if (merged.length > 0) {
+        setScholarships(merged);
+        cacheService.set('scholarships_list', merged, 15);
+      }
+
+      if (profileRes.status === 'fulfilled' && profileRes.value?.ok) {
+        setUserProfile(profileRes.value.data);
+        cacheService.set('user_profile', profileRes.value.data, 30);
       }
     } catch (error) {
       console.log('Failed to fetch data', error);
@@ -139,24 +218,30 @@ export default function ScholarshipsScreen() {
   };
 
   const filtered = scholarships.filter(s => {
-    // 1. Expiry Check: ONLY show active ones (deadline today or in future)
-    const today = new Date();
-    today.setHours(0,0,0,0);
-    const deadlineDate = new Date(s.deadline);
-    if (deadlineDate < today) return false;
+    // 1. Expiry Check: ONLY filter expired deadlines when a valid deadline exists
+    if (s.deadline && !s.is_external) {
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      const deadlineDate = new Date(s.deadline);
+      if (!isNaN(deadlineDate.getTime()) && deadlineDate < today) return false;
+    }
 
     const matchSearch = (s.title || '').toLowerCase().includes(search.toLowerCase()) ||
                         (s.provider || '').toLowerCase().includes(search.toLowerCase()) ||
                         (s.description || '').toLowerCase().includes(search.toLowerCase());
-    const matchCountry = country === 'All' || (s.country || '').includes(country);
-    const matchLevel = level === 'All' || (s.level || '').includes(level);
-    const matchField = field === 'All' || (s.field || '').includes(field);
-    const matchFunding = funding === 'All' || (s.amount || '').toLowerCase().includes(funding.toLowerCase().replace(' fund', ''));
+    const matchCountry = country === 'All' || (s.country || '').toLowerCase().includes(country.toLowerCase());
+    const matchLevel = level === 'All' || (s.level || '').toLowerCase().includes(level.toLowerCase());
+    const matchField = field === 'All' || (s.field || '').toLowerCase().includes(field.toLowerCase());
+    const matchFunding = funding === 'All' || detectFundingType(s) === funding;
 
     return matchSearch && matchCountry && matchLevel && matchField && matchFunding;
   }).sort((a, b) => {
-    if (sortBy === 'deadline') return new Date(a.deadline) - new Date(b.deadline);
-    if (sortBy === 'title') return a.title.localeCompare(b.title);
+    if (sortBy === 'deadline') {
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return new Date(a.deadline) - new Date(b.deadline);
+    }
+    if (sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
     return 0;
   });
 
@@ -278,6 +363,18 @@ export default function ScholarshipsScreen() {
               </TouchableOpacity>
             ))}
           </ScrollView>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            {FUNDING.map(f => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setFunding(f)}
+                style={[styles.chip, funding === f && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, funding === f && styles.chipTextActive]}>{f}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
 
         {/* Results Header */}
@@ -312,7 +409,13 @@ export default function ScholarshipsScreen() {
               item={item}
               index={index}
               userProfile={userProfile}
-              onPress={() => router.push(`/scholarships/${item.id}`)}
+              onPress={() => {
+                if (item.is_external && item.official_link) {
+                  Linking.openURL(item.official_link).catch(() => {});
+                } else {
+                  router.push(`/scholarships/${item.id}`);
+                }
+              }}
               onBookmark={toggleBookmark}
             />
           ))

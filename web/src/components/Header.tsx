@@ -33,7 +33,8 @@ import {
   LayoutDashboard,
   UserCheck,
   Radio,
-  Activity
+  Activity,
+  Building2
 } from 'lucide-react';
 
 export default function Header() {
@@ -47,10 +48,11 @@ export default function Header() {
   const studentNav = [
     { name: 'Home', href: '/home', icon: HomeIcon },
     { name: 'Scholarships', href: '/scholarships', icon: GraduationCap },
+    { name: 'Universities', href: '/universities', icon: Building2 },
+    { name: 'Professors', href: '/professors', icon: Users },
     { name: 'Deadlines', href: '/calendar', icon: Calendar },
     { name: 'Applications', href: '/profile/applications', icon: Bookmark },
     { name: 'Community', href: '/community', icon: MessageSquare },
-    { name: 'Mentors', href: '/mentorship', icon: Users },
   ];
 
   const mentorNav = [
@@ -163,7 +165,7 @@ export default function Header() {
             <div className="flex items-center gap-3 flex-1 max-w-md mr-4">
               <Link href={isAdminPath ? "/admin" : (user ? "/home" : "/")} className="flex items-center gap-2 shrink-0">
                 <div className="w-9 h-9 bg-slate-900 rounded-xl flex items-center justify-center shadow-lg overflow-hidden">
-                  <img src="/logo.png" className="w-full h-full object-cover" alt="ScholarshipConnectBD Logo" onError={(e) => {
+                  <img src="/icon.png" className="w-full h-full object-cover" alt="ScholarshipConnectBD Logo" onError={(e) => {
                     e.currentTarget.style.display = 'none';
                     const fallback = e.currentTarget.nextSibling as HTMLElement;
                     if (fallback) fallback.style.display = 'flex';

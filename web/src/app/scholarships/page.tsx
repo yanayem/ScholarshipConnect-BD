@@ -13,9 +13,10 @@ import { PageSkeleton } from '@/components/SkeletonLoader';
 function ScholarshipListContent() {
   const searchParams = useSearchParams();
   const countryParam = searchParams.get('country') || '';
+  const searchParam = searchParams.get('search') || '';
 
-  const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const [search, setSearch] = useState(searchParam);
+  const [appliedSearch, setAppliedSearch] = useState(searchParam);
   const [selectedCountry, setSelectedCountry] = useState(countryParam);
   const [activeCategory, setActiveCategory] = useState('All');
   const [minCgpa, setMinCgpa] = useState('');
@@ -33,8 +34,30 @@ function ScholarshipListContent() {
   const [showMatchScores, setShowMatchScores] = useState(false);
   const [profileIncomplete, setProfileIncomplete] = useState(false);
 
+  // Funding type & live feed states
+  const [fundingFilter, setFundingFilter] = useState<'All' | 'Full Funded' | 'Partial Funded' | 'Self Funded' | 'Other'>('All');
+  const [liveScholarships, setLiveScholarships] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('scbd_live_scholarships_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  });
+
   // Category Filter options
   const categories = ['All', 'Undergraduate', 'Postgraduate', 'Ph.D.', 'Postdoc'];
+  const fundingTypes: Array<'All' | 'Full Funded' | 'Partial Funded' | 'Self Funded' | 'Other'> = [
+    'All',
+    'Full Funded',
+    'Partial Funded',
+    'Self Funded',
+    'Other',
+  ];
 
   // Construct query parameters string for SWR key
   const queryParams = useMemo(() => {
@@ -60,7 +83,88 @@ function ScholarshipListContent() {
   // SWR Hook with silent background auto-refresh & stale-while-revalidate caching
   const { data, error, isLoading, isValidating } = useScholarships(queryParams);
 
-  const scholarships = data?.scholarships || [];
+  const backendScholarships = data?.scholarships || [];
+
+  // Auto-load real international scholarships from live feed on mount
+  useEffect(() => {
+    fetch('/api/live-scholarships')
+      .then((res) => res.json())
+      .then((resData) => {
+        const incoming = Array.isArray(resData?.scholarships) ? resData.scholarships : [];
+        if (incoming.length > 0) {
+          setLiveScholarships(incoming);
+          try {
+            localStorage.setItem('scbd_live_scholarships_v1', JSON.stringify(incoming));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const detectFundingType = (item: any): 'Full Funded' | 'Partial Funded' | 'Self Funded' | 'Other' => {
+    if (item?.funding_type) return item.funding_type;
+    const text = `${item?.amount || ''} ${item?.title || ''} ${item?.description || ''}`.toLowerCase();
+    if (
+      text.includes('fully funded') ||
+      text.includes('full funded') ||
+      text.includes('full-funded') ||
+      text.includes('full fund') ||
+      text.includes('full tuition') ||
+      text.includes('100%')
+    ) {
+      return 'Full Funded';
+    }
+    if (text.includes('self funded') || text.includes('self-funded')) {
+      return 'Self Funded';
+    }
+    if (text.includes('partial') || text.includes('stipend') || text.includes('waiver') || text.includes('up to $') || text.includes('grant')) {
+      return 'Partial Funded';
+    }
+    return 'Other';
+  };
+
+  // Merge backend + live scholarships, then filter by funding type & active filters
+  const scholarships = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: any[] = [];
+
+    for (const s of backendScholarships) {
+      const key = (s.title || '').toLowerCase().trim();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        combined.push(s);
+      }
+    }
+
+    // Filter live scholarships by current search/country/category if any
+    for (const s of liveScholarships) {
+      const key = (s.title || '').toLowerCase().trim();
+      if (!key || seen.has(key)) continue;
+
+      if (appliedSearch) {
+        const q = appliedSearch.toLowerCase();
+        const matches =
+          (s.title || '').toLowerCase().includes(q) ||
+          (s.provider || '').toLowerCase().includes(q) ||
+          (s.country || '').toLowerCase().includes(q) ||
+          (s.description || '').toLowerCase().includes(q);
+        if (!matches) continue;
+      }
+      if (selectedCountry && selectedCountry.toLowerCase() !== 'all') {
+        if (!(s.country || '').toLowerCase().includes(selectedCountry.toLowerCase())) continue;
+      }
+      if (activeCategory !== 'All') {
+        const catText = `${s.category || ''} ${s.level || ''} ${s.title || ''}`.toLowerCase();
+        if (!catText.includes(activeCategory.toLowerCase().replace('.', ''))) continue;
+      }
+
+      seen.add(key);
+      combined.push(s);
+    }
+
+    if (fundingFilter === 'All') return combined;
+    return combined.filter((s) => detectFundingType(s) === fundingFilter);
+  }, [backendScholarships, liveScholarships, fundingFilter, appliedSearch, selectedCountry, activeCategory]);
   const filterError = error ? (
     error.status === 400 && error.data?.min_cgpa 
       ? 'Min CGPA must be a valid number between 0.00 and 4.00.' 
@@ -73,7 +177,11 @@ function ScholarshipListContent() {
     if (countryParam) {
       setSelectedCountry(countryParam);
     }
-  }, [countryParam]);
+    if (searchParam) {
+      setSearch(searchParam);
+      setAppliedSearch(searchParam);
+    }
+  }, [countryParam, searchParam]);
 
   const handleCategoryChange = (cat: string) => {
     setActiveCategory(cat);
@@ -102,6 +210,7 @@ function ScholarshipListContent() {
     setAppliedNlpQuery('');
     setSelectedCountry('');
     setActiveCategory('All');
+    setFundingFilter('All');
   };
 
   // Count active filters for the badge
@@ -162,7 +271,7 @@ function ScholarshipListContent() {
               <Bot className="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary" size={20} />
               <input
                 type="text"
-                placeholder="Smart Search: e.g. 'I want master scholarship in Germany for CSE with IELTS 6.5'..."
+                placeholder="Search by degree, country, field, or IELTS (e.g. Masters in Germany, IELTS 6.5)..."
                 className="w-full pl-11 pr-4 py-3 bg-white border border-primary/20 rounded-xl outline-none focus:ring-2 focus:ring-primary/30 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-xs"
                 value={nlpQuery}
                 onChange={(e) => setNlpQuery(e.target.value)}
@@ -181,9 +290,6 @@ function ScholarshipListContent() {
               Search
             </button>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2 font-medium flex items-center gap-1.5 pl-1">
-            <Sparkles size={12} className="text-primary" /> Understands your natural requests and automatically matches requirements like IELTS, field & country.
-          </p>
         </div>
 
         {/* Incomplete Profile Alert Banner */}
@@ -195,7 +301,7 @@ function ScholarshipListContent() {
               </div>
               <div>
                 <h4 className="text-sm font-bold text-amber-900">Your profile is incomplete</h4>
-                <p className="text-xs text-amber-700 mt-0.5">Please update your CGPA, Major, and Target Countries to view AI Match Scores.</p>
+                <p className="text-xs text-amber-700 mt-0.5">Please update your CGPA, Major, and Target Countries to view Match Scores.</p>
               </div>
             </div>
             <Link href="/profile/edit" className="px-5 py-2.5 bg-amber-800 text-white rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap hover:bg-amber-900 transition-colors shadow-sm">
@@ -387,7 +493,7 @@ function ScholarshipListContent() {
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Active:</span>
                 {appliedNlpQuery && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg text-[11px] font-bold">
-                    <Sparkles size={11} /> AI: &ldquo;{appliedNlpQuery}&rdquo;
+                    <Search size={11} /> &ldquo;{appliedNlpQuery}&rdquo;
                     <button onClick={() => { setNlpQuery(''); setAppliedNlpQuery(''); }} className="hover:bg-teal-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
                   </span>
                 )}
@@ -424,6 +530,23 @@ function ScholarshipListContent() {
               </div>
             )}
 
+            {/* Funding Type Filter Chips */}
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              {fundingTypes.map((ft) => (
+                <button
+                  key={ft}
+                  onClick={() => setFundingFilter(ft)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                    fundingFilter === ft
+                      ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300 hover:bg-teal-50/50'
+                  }`}
+                >
+                  {ft}
+                </button>
+              ))}
+            </div>
+
             {/* Results count */}
             {!isLoading && (
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">
@@ -432,7 +555,7 @@ function ScholarshipListContent() {
             )}
 
             {/* Scholarship Cards: Show skeleton only when truly no cached data available */}
-            {!data && isLoading ? (
+            {!data && liveScholarships.length === 0 && isLoading ? (
               <div className="space-y-4">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <div key={i} className="h-28 border border-slate-100 rounded-2xl animate-pulse bg-slate-50/50"></div>
@@ -442,21 +565,18 @@ function ScholarshipListContent() {
               <div className="space-y-4 transition-opacity duration-300">
                 {scholarships.length > 0 ? scholarships.map((item) => {
                   const score = matchScores[item.id];
-                  return (
-                    <Link
-                      key={item.id}
-                      href={`/scholarships/${item.id}`}
-                      prefetch={true}
-                      onMouseEnter={() => {
-                        // Prefetch scholarship detail in background SWR cache on mouse hover
-                        apiService.getScholarshipDetail(item.id).catch(() => {});
-                      }}
-                      className="group border border-slate-100/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:border-primary/30 transition-all bg-white hover:bg-slate-50/50 shadow-sm hover:shadow-md w-full max-w-full overflow-hidden"
-                    >
+                  const isExternal = Boolean(item.is_external);
+                  const cardContent = (
+                    <>
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-2">
                            <h4 className="font-bold text-slate-900 group-hover:text-primary transition-colors text-base sm:text-lg truncate">{item.title}</h4>
                            {item.amount && <span className="text-[9px] bg-emerald-50 text-emerald-600 px-2.5 py-0.5 rounded-lg font-black uppercase tracking-widest border border-emerald-100">{item.amount}</span>}
+                           {isExternal && (
+                             <span className="text-[9px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-lg font-bold uppercase tracking-wider border border-teal-200">
+                               Live Feed
+                             </span>
+                           )}
 
                            {/* IELTS badge if available */}
                            {item.min_ielts && (
@@ -488,12 +608,40 @@ function ScholarshipListContent() {
                         <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-slate-500 text-xs font-bold uppercase tracking-tight opacity-70">
                           <span className="flex items-center gap-1.5"><MapPin size={14} className="text-primary" /> {item.country}</span>
                           <span className="flex items-center gap-1.5"><GraduationCap size={14} className="text-primary" /> {item.level}</span>
-                          <span className="flex items-center gap-1.5 text-slate-400">Deadline: {item.deadline || 'Ongoing'}</span>
+                          <span className="flex items-center gap-1.5 text-slate-400">
+                            Deadline: {typeof item.deadline === 'object' && item.deadline !== null ? (item.deadline.date || item.deadline.type || 'Ongoing') : (item.deadline || 'Ongoing')}
+                          </span>
                         </div>
                       </div>
                       <div className="text-slate-300 group-hover:text-primary group-hover:translate-x-1 transition-all self-end sm:self-center">
                         <ArrowRight size={20} />
                       </div>
+                    </>
+                  );
+
+                  const cardClass = "group border border-slate-100/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:border-primary/30 transition-all bg-white hover:bg-slate-50/50 shadow-sm hover:shadow-md w-full max-w-full overflow-hidden";
+
+                  return isExternal ? (
+                    <a
+                      key={item.id}
+                      href={item.official_link || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cardClass}
+                    >
+                      {cardContent}
+                    </a>
+                  ) : (
+                    <Link
+                      key={item.id}
+                      href={`/scholarships/${item.id}`}
+                      prefetch={true}
+                      onMouseEnter={() => {
+                        apiService.getScholarshipDetail(item.id).catch(() => {});
+                      }}
+                      className={cardClass}
+                    >
+                      {cardContent}
                     </Link>
                   );
                 }) : (

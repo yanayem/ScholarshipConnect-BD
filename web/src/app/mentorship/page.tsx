@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Header from '@/components/Header';
-import { apiService } from '@/lib/api';
-import { GraduationCap, Users, Star, ArrowRight, ShieldCheck, MapPin, Search } from 'lucide-react';
+import { apiService, getAvatarUrl } from '@/lib/api';
+import { GraduationCap, Users, ArrowRight, MapPin, Search, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 export default function MentorshipPage() {
   const [mentors, setMentors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [countryFilter, setCountryFilter] = useState('All');
 
   useEffect(() => {
     const fetchMentors = async () => {
@@ -16,7 +18,7 @@ export default function MentorshipPage() {
       try {
         const res = await apiService.getMentors();
         if (res.ok) {
-          setMentors(res.data as any[]);
+          setMentors(Array.isArray(res.data) ? res.data : []);
         }
       } catch (e) {
         console.error(e);
@@ -27,92 +29,140 @@ export default function MentorshipPage() {
     fetchMentors();
   }, []);
 
+  const countries = useMemo(() => {
+    const list = mentors
+      .map((m) => m.country)
+      .filter((c): c is string => Boolean(c && c.trim()));
+    return ['All', ...Array.from(new Set(list))];
+  }, [mentors]);
+
+  const filteredMentors = useMemo(() => {
+    return mentors.filter((m) => {
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        (m.full_name || m.username || '').toLowerCase().includes(q) ||
+        (m.university || '').toLowerCase().includes(q) ||
+        (m.country || '').toLowerCase().includes(q) ||
+        (m.expertise_areas || m.major_course || m.bio || '').toLowerCase().includes(q);
+      const matchesCountry =
+        countryFilter === 'All' || (m.country || '').toLowerCase() === countryFilter.toLowerCase();
+      return matchesSearch && matchesCountry;
+    });
+  }, [mentors, search, countryFilter]);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-slate-50">
       <Header />
 
-      <main className="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-10 lg:py-16">
-        <div className="bg-white border border-slate-200 rounded-[2.5rem] p-4 sm:p-8 md:p-12 shadow-sm">
-          <header className="text-center max-w-2xl mx-auto mb-16">
-            <div className="w-16 h-16 bg-primary-light text-primary rounded-2xl flex items-center justify-center mx-auto mb-8 border border-primary/10">
-               <Users size={32} />
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-bold text-slate-900 mb-6 tracking-tight">Connect with Mentors</h1>
-            <p className="text-slate-500 font-medium leading-relaxed">
-              Get personalized guidance from Bangladeshi scholars who have already secured international scholarships.
-            </p>
-          </header>
-
-          {/* Filter Bar */}
-          <div className="flex flex-col md:flex-row gap-4 mb-16 max-w-4xl mx-auto">
-            <div className="flex-1 relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input
-                type="text"
-                placeholder="Search by country, university or specialization..."
-                className="w-full pl-12 pr-4 py-3.5 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-sm font-medium bg-slate-50/50"
-              />
-            </div>
-            <select className="px-6 py-3.5 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-primary/20 bg-white text-sm font-bold text-slate-700">
-               <option>All Countries</option>
-               <option>USA</option>
-               <option>UK</option>
-               <option>Japan</option>
-               <option>Canada</option>
-            </select>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-               {[1, 2, 3, 4, 5, 6].map(i => (
-                 <div key={i} className="h-80 border border-slate-100 rounded-[2rem] animate-pulse bg-slate-50/30"></div>
-               ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-               {mentors.map((mentor) => (
-                 <div key={mentor.id} className="group border border-slate-100 rounded-[2rem] p-8 hover:border-primary/30 transition-all bg-slate-50/20 flex flex-col hover:shadow-xl hover:shadow-slate-100/50">
-                    <div className="flex justify-between items-start mb-8">
-                       <div className="w-20 h-20 bg-white border border-slate-200 rounded-[1.5rem] flex items-center justify-center text-primary text-xl sm:text-3xl font-bold shrink-0 shadow-sm">
-                          {mentor.avatar ? <img src={mentor.avatar} className="w-full h-full object-cover rounded-[1.5rem]" alt="Avatar" /> : (mentor.full_name || 'M')[0]}
-                       </div>
-                       <div className="flex items-center gap-1 bg-yellow-50 text-yellow-600 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border border-yellow-100 shadow-sm">
-                          <Star size={14} fill="currentColor" />
-                          4.9
-                       </div>
-                    </div>
-
-                    <h3 className="text-xl font-bold text-slate-900 mb-1 group-hover:text-primary transition-colors">{mentor.full_name}</h3>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                       <GraduationCap size={16} className="text-primary" />
-                       {mentor.university || 'Scholar'}
-                    </p>
-
-                    <div className="space-y-3 mb-10">
-                       <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-                          <MapPin size={16} className="text-slate-300" />
-                          <span>Based in {mentor.country || 'USA'}</span>
-                       </div>
-                       <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-                          <ShieldCheck size={16} className="text-slate-300" />
-                          <span>MEXT & Commonwealth Scholar</span>
-                       </div>
-                    </div>
-
-                    <button className="w-full mt-auto py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center justify-center gap-3 shadow-lg shadow-slate-200">
-                       Book Session
-                       <ArrowRight size={18} />
-                    </button>
-                 </div>
-               ))}
-            </div>
-          )}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <div className="mb-6">
+          <Link
+            href="/community"
+            className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 font-medium mb-4"
+          >
+            <ArrowLeft size={16} />
+            Back to Community
+          </Link>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Mentors</h1>
+          <p className="text-slate-600 text-sm mt-1">
+            Ask seniors and Bangladeshi scholars studying abroad about applications, SOPs, and university life.
+          </p>
         </div>
-      </main>
 
-      <footer className="py-12 border-t border-slate-100 text-center">
-         <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">© 2026 ScholarshipConnectBD Mentorship Program</p>
-      </footer>
+        {/* Search & Filter */}
+        <div className="flex flex-col sm:flex-row gap-3 mb-8">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name, university, or field..."
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm text-slate-900"
+            />
+          </div>
+          <select
+            value={countryFilter}
+            onChange={(e) => setCountryFilter(e.target.value)}
+            className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-primary/20 text-sm font-medium text-slate-700"
+          >
+            {countries.map((c) => (
+              <option key={c} value={c}>
+                {c === 'All' ? 'All Countries' : c}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-56 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : filteredMentors.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
+            <Users size={40} className="mx-auto text-slate-300 mb-3" />
+            <h3 className="font-semibold text-slate-800 text-base">No mentors found</h3>
+            <p className="text-slate-500 text-sm mt-1">Try adjusting your search or country filter.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredMentors.map((mentor) => {
+              const avatar = getAvatarUrl(mentor) || getAvatarUrl(mentor.user);
+              return (
+                <div
+                  key={mentor.id || mentor.user_id}
+                  className="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300 transition-colors flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center gap-3.5 mb-3.5">
+                      <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center text-slate-700 font-semibold text-base shrink-0">
+                        {avatar ? (
+                          <img src={avatar} className="w-full h-full object-cover" alt="" />
+                        ) : (
+                          (mentor.full_name || mentor.username || 'M')[0]
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-semibold text-slate-900 truncate">
+                          {mentor.full_name || mentor.username}
+                        </h3>
+                        {mentor.university && (
+                          <p className="text-xs text-slate-500 flex items-center gap-1 truncate mt-0.5">
+                            <GraduationCap size={14} className="text-primary shrink-0" />
+                            <span className="truncate">{mentor.university}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {mentor.country && (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-2.5">
+                        <MapPin size={13} className="text-slate-400 shrink-0" />
+                        <span>{mentor.country}</span>
+                      </div>
+                    )}
+
+                    <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed mb-4">
+                      {mentor.expertise_areas || mentor.major_course || mentor.bio || 'Happy to help with scholarship applications and study abroad questions.'}
+                    </p>
+                  </div>
+
+                  <Link
+                    href={`/mentorship/${mentor.user_id || mentor.id}`}
+                    className="w-full py-2.5 px-4 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                  >
+                    View Profile
+                    <ArrowRight size={15} />
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
     </div>
   );
 }
