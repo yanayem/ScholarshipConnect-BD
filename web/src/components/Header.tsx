@@ -44,6 +44,7 @@ export default function Header() {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [headerImgError, setHeaderImgError] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
 
   const studentNav = [
     { name: 'Home', href: '/home', icon: HomeIcon },
@@ -162,7 +163,7 @@ export default function Header() {
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             {/* Logo & Search Bar */}
-            <div className="flex items-center gap-3 flex-1 max-w-md mr-4">
+            <div className="flex items-center gap-4 shrink-0">
               <Link href={isAdminPath ? "/admin" : (user ? "/home" : "/")} className="flex items-center gap-2 shrink-0">
                 <div className="w-9 h-9 bg-slate-900 rounded-xl flex items-center justify-center shadow-lg overflow-hidden">
                   <img src="/icon.png" className="w-full h-full object-cover" alt="ScholarshipConnectBD Logo" onError={(e) => {
@@ -181,35 +182,55 @@ export default function Header() {
               </Link>
 
               {!isAdminPath && user && (
-                <div className="hidden sm:block relative w-full max-w-[280px]">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const q = navSearch.trim();
+                    if (q) {
+                      router.push(`/scholarships?search=${encodeURIComponent(q)}`);
+                    }
+                  }}
+                  className="hidden lg:block relative w-40 xl:w-48"
+                >
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <Search size={16} />
+                    <Search size={15} />
                   </div>
                   <input
                     type="text"
-                    placeholder="Search..."
-                    className="w-full bg-slate-100 border border-transparent rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                    value={navSearch}
+                    onChange={(e) => setNavSearch(e.target.value)}
+                    placeholder="Search scholarships..."
+                    className="w-full h-9 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all"
                   />
-                </div>
+                  {navSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setNavSearch('')}
+                      className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 text-xs"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </form>
               )}
             </div>
 
             {/* Desktop Navigation Bar */}
             {!isAdminPath && (
-              <div className="hidden md:flex items-center gap-1.5 lg:gap-3 mx-2">
+              <div className="hidden md:flex items-center gap-0.5 lg:gap-1 mx-1">
                 {user && currentNav.map((item) => {
                   const isActive = pathname === item.href;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all relative ${
+                      className={`flex items-center gap-1 py-1.5 px-2 xl:px-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all relative ${
                         isActive
                           ? 'text-primary bg-primary/10 shadow-sm'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                       }`}
                     >
-                      <item.icon size={16} className={isActive ? 'text-primary' : 'text-slate-400'} />
+                      <item.icon size={15} className={isActive ? 'text-primary' : 'text-slate-400'} />
                       <span>{item.name}</span>
                     </Link>
                   );
@@ -218,7 +239,7 @@ export default function Header() {
             )}
 
             {/* User Actions & Mobile Hamburger */}
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               {isAdminPath && (
                 <Link
                   href="/home"

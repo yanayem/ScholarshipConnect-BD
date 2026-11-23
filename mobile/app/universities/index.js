@@ -23,7 +23,6 @@ const API_BASE = 'http://universities.hipolabs.com';
 // ─── Popular Countries for Quick Filters ────────────────────────────────────
 const POPULAR_COUNTRIES = [
   { name: 'All', code: '', flag: '🌍' },
-  { name: 'Bangladesh', code: 'bangladesh', flag: '🇧🇩' },
   { name: 'United States', code: 'united states', flag: '🇺🇸' },
   { name: 'United Kingdom', code: 'united kingdom', flag: '🇬🇧' },
   { name: 'Canada', code: 'canada', flag: '🇨🇦' },
@@ -82,6 +81,7 @@ export default function UniversitiesExplorer() {
   const [refreshing, setRefreshing] = useState(false);
   const [totalResults, setTotalResults] = useState(0);
   const [hasSearched, setHasSearched] = useState(false);
+  const fetchedCountries = useRef(new Set());
   const searchTimeout = useRef(null);
 
   const mergeUniversities = useCallback((incoming, existing) => {
@@ -98,7 +98,7 @@ export default function UniversitiesExplorer() {
     return merged;
   }, []);
 
-  // ── Fetch Universities from Hipolabs API ──────────────────────────────────
+  // ── Fetch Universities from Hipolabs API (silent background merge) ────────
   const fetchUniversities = useCallback(async (searchQuery = '', country = '') => {
     setLoading(true);
     try {
@@ -109,8 +109,7 @@ export default function UniversitiesExplorer() {
 
       // Need at least one param for Hipolabs API
       if (params.length === 0) {
-        // Default: show Bangladesh universities
-        params.push('country=bangladesh');
+        params.push('country=united states');
       }
 
       url += params.join('&');
@@ -125,6 +124,7 @@ export default function UniversitiesExplorer() {
           cacheService.set('universities_explorer_list', next.slice(0, 500), 1440).catch(() => {});
           return next;
         });
+        if (country) fetchedCountries.current.add(country.toLowerCase());
       }
       setHasSearched(true);
     } catch (error) {
@@ -143,31 +143,41 @@ export default function UniversitiesExplorer() {
         setTotalResults(cached.length);
       }
     }).catch(() => {});
-    fetchUniversities('', 'bangladesh');
+    fetchUniversities('', 'united states');
   }, []);
 
-  // ── Debounced Search ──────────────────────────────────────────────────────
+  // ── Debounced Search (only for text input changes) ────────────────────────
   useEffect(() => {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    if (!search.trim()) return;
     searchTimeout.current = setTimeout(() => {
-      if (search.length >= 2 || selectedCountry) {
+      if (search.length >= 2) {
         fetchUniversities(search, selectedCountry);
       }
     }, 500);
     return () => clearTimeout(searchTimeout.current);
-  }, [search, selectedCountry]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   const handleCountrySelect = (countryCode) => {
     setSelectedCountry(countryCode);
-    if (countryCode || search.trim().length >= 2) {
-      fetchUniversities(search, countryCode);
-    }
+    // "All" — no fetch needed; show full cached pool alphabetically
+    if (!countryCode) return;
+    // Skip fetch if already loaded this country
+    if (!search.trim() && fetchedCountries.current.has(countryCode.toLowerCase())) return;
+    fetchUniversities(search, countryCode);
   };
 
   const filteredUniversities = useMemo(() => {
-    return universities.filter((uni) => {
-      if (selectedCountry && (uni.country || '').toLowerCase() !== selectedCountry.toLowerCase()) {
-        return false;
+    let result = universities.filter((uni) => {
+      if (selectedCountry) {
+        const uniCountry = (uni.country || '').toLowerCase();
+        const uniCode = (uni.alpha_two_code || '').toLowerCase();
+        const countryObj = POPULAR_COUNTRIES.find(c => c.code === selectedCountry);
+        // Match by alpha_two_code (e.g. 'us') or country name
+        const matchesCode = countryObj && uniCode === selectedCountry.slice(0, 2).toLowerCase();
+        const matchesName = uniCountry.includes(selectedCountry.toLowerCase());
+        if (!matchesCode && !matchesName) return false;
       }
       if (search.trim()) {
         const q = search.trim().toLowerCase();
@@ -184,10 +194,19 @@ export default function UniversitiesExplorer() {
       }
       return true;
     });
+
+    // "All" country → sort alphabetically by name
+    if (!selectedCountry) {
+      result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return result;
   }, [universities, selectedCountry, search, selectedFaculty]);
 
   const isShowingFallback = filteredUniversities.length === 0 && universities.length > 0 && !loading;
-  const displayedUniversities = isShowingFallback ? universities : filteredUniversities;
+  const displayedUniversities = isShowingFallback
+    ? [...universities].sort((a, b) => a.name.localeCompare(b.name))
+    : filteredUniversities;
 
   const onRefresh = () => {
     setRefreshing(true);

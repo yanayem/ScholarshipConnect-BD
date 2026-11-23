@@ -32,6 +32,8 @@ export interface User {
   username?: string;
   full_name: string;
   is_pro: boolean;
+  ai_usage_count?: number;
+  ai_daily_limit?: number;
   avatar?: string;
   avatar_url?: string;
   is_staff?: boolean;
