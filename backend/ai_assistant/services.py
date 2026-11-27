@@ -496,34 +496,42 @@ class AIService:
         return cls._call_ai(prompt)
 
     @classmethod
-    def check_eligibility(cls, user_profile, scholarship_details: dict) -> str:
+    def check_eligibility(cls, user_profile, scholarship_details: dict, overrides: dict = None) -> str:
         """
         Pure NLP Rule-Based Keyword & Vector Matcher for Scholarship Eligibility Evaluation.
-        Does not rely on Generative LLMs.
+        Evaluates IELTS score, Academic Level, and Field alignment.
         """
+        overrides = overrides or {}
+        raw_ielts = overrides.get('ielts_score')
+        if raw_ielts in (None, ''):
+            raw_ielts = getattr(user_profile, 'ielts_score', 0)
         try:
-            user_cgpa = float(getattr(user_profile, 'cgpa', 0) or 0)
+            user_ielts = float(raw_ielts or 0)
         except (ValueError, TypeError):
-            user_cgpa = 0.0
+            user_ielts = 0.0
 
-        user_level = (getattr(user_profile, 'academic_level', '') or '').lower().strip()
-        user_major = (getattr(user_profile, 'major_course', '') or '').lower().strip()
+        user_level = (overrides.get('academic_level') or getattr(user_profile, 'academic_level', '') or '').lower().strip()
+        user_major = (overrides.get('major_course') or getattr(user_profile, 'major_course', '') or '').lower().strip()
 
         s_title = scholarship_details.get('title', 'Scholarship')
         s_field = (scholarship_details.get('field', '') or '').lower().strip()
         s_level = (scholarship_details.get('level', '') or '').lower().strip()
         s_eligibility = scholarship_details.get('eligibility', '') or ''
 
-        # 1. CGPA Extraction via NLP Regex
-        match_cgpa = re.search(r'CGPA\s*[:>=]?\s*(\d+(\.\d+)?)', s_eligibility, re.IGNORECASE)
-        req_cgpa = float(match_cgpa.group(1)) if match_cgpa else 3.0
+        # 1. IELTS Extraction via NLP Regex or Scholarship min_ielts field
+        match_ielts = re.search(r'IELTS\s*[:>=]?\s*(\d+(\.\d+)?)', s_eligibility, re.IGNORECASE)
+        try:
+            s_min_ielts = float(scholarship_details.get('min_ielts') or 0)
+        except (ValueError, TypeError):
+            s_min_ielts = 0.0
+        req_ielts = float(match_ielts.group(1)) if match_ielts else (s_min_ielts if s_min_ielts > 0 else 6.5)
 
-        if user_cgpa >= req_cgpa:
-            cgpa_score = 35
-            cgpa_status = f"Satisfies required threshold ({user_cgpa:.2f} >= {req_cgpa:.2f})"
+        if user_ielts >= req_ielts:
+            ielts_score = 35
+            ielts_status = f"Satisfies required threshold ({user_ielts:.1f} >= {req_ielts:.1f})"
         else:
-            cgpa_score = max(0, int((user_cgpa / req_cgpa) * 35)) if req_cgpa > 0 else 35
-            cgpa_status = f"Below target threshold ({user_cgpa:.2f} < {req_cgpa:.2f})"
+            ielts_score = max(0, int((user_ielts / req_ielts) * 35)) if req_ielts > 0 else 35
+            ielts_status = f"Below target threshold ({user_ielts:.1f} < {req_ielts:.1f})"
 
         # 2. Level Synonym Token Equivalence
         level_map = {
@@ -558,14 +566,14 @@ class AIService:
                 else:
                     field_score = 12
 
-        total_score = min(100, cgpa_score + level_score + field_score + 15)
+        total_score = min(100, ielts_score + level_score + field_score + 15)
         status_str = "Strong Alignment" if total_score >= 80 else "Moderate Match" if total_score >= 60 else "Potential Criteria Gap"
 
         return (
             f"NLP Evaluation Report for {s_title}:\n\n"
             f"• Overall Compatibility Score: {total_score}%\n"
             f"• Match Category: {status_str}\n"
-            f"• CGPA Analysis: {cgpa_status}\n"
+            f"• IELTS Analysis: {ielts_status}\n"
             f"• Academic Level: {user_level.title() if user_level else 'General'} vs Program Level ({s_level.title() if s_level else 'All Levels'}) -> {'Aligned' if level_pass else 'Level Mismatch'}\n"
             f"• Field Alignment: {user_major.title() if user_major else 'General'} -> {'Direct Field Match' if field_score == 25 else 'Partial Field Alignment'}\n\n"
             f"NLP Summary: Your profile meets {total_score}% of the core quantitative criteria. Ensure your application documents (transcripts and recommendation letters) highlight your achievements."
