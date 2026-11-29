@@ -34,6 +34,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { apiService } from '@/lib/api';
+import { PageSkeleton } from '@/components/SkeletonLoader';
 import { sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
@@ -235,11 +236,7 @@ export default function SettingsPage() {
     }
   }, [user, authLoading, router]);
 
-  if (authLoading || !user) return (
-    <div className="min-h-screen flex items-center justify-center bg-white">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-    </div>
-  );
+  if (authLoading || !user) return <PageSkeleton />;
 
   const tabs = [
     { id: 'account', label: 'Account & Security', icon: User },

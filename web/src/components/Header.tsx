@@ -47,10 +47,10 @@ export default function Header() {
   const studentNav = [
     { name: 'Home', href: '/home', icon: HomeIcon },
     { name: 'Scholarships', href: '/scholarships', icon: GraduationCap },
-    { name: 'Mentors', href: '/mentorship', icon: Users },
     { name: 'Deadlines', href: '/calendar', icon: Calendar },
     { name: 'Applications', href: '/profile/applications', icon: Bookmark },
     { name: 'Community', href: '/community', icon: MessageSquare },
+    { name: 'Mentors', href: '/mentorship', icon: Users },
   ];
 
   const mentorNav = [

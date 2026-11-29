@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import AdminSidebar from '@/components/AdminSidebar';
 import AdminTopBar from '@/components/AdminTopBar';
+import { PageSkeleton } from '@/components/SkeletonLoader';
 
 export default function AdminLayout({
   children,
@@ -33,11 +34,7 @@ export default function AdminLayout({
   }, [user, authLoading, router, pathname]);
 
   if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   // Allow the login page to render without sidebar or topbar

@@ -7,6 +7,7 @@ export interface Scholarship {
   field?: string;
   category?: string;
   min_cgpa?: number;
+  min_ielts?: number;
   description?: string;
   eligibility?: string;
   deadline?: string;

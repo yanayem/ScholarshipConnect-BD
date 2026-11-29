@@ -24,6 +24,14 @@ class ScholarshipSerializer(serializers.ModelSerializer):
         except (ValueError, TypeError, Decimal.InvalidOperation):
             return None
 
+    def validate_min_ielts(self, value):
+        if value is None or value == '':
+            return None
+        try:
+            return Decimal(str(value))
+        except (ValueError, TypeError, Decimal.InvalidOperation):
+            return None
+
     @extend_schema_field(serializers.BooleanField())
     def get_is_saved(self, obj):
         saved_dict = self.context.get('saved_dict')

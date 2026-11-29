@@ -9,6 +9,7 @@ import { apiService } from '@/lib/api';
 import { useAutoRefresh } from '@/lib/hooks';
 import { Scholarship } from '@/types';
 import Header from '@/components/Header';
+import { PageSkeleton } from '@/components/SkeletonLoader';
 import {
   MapPin,
   GraduationCap,
@@ -549,11 +550,7 @@ export default function UserHomePage() {
   }, [user, authLoading, router]);
 
   if (authLoading || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   const initials = user.full_name

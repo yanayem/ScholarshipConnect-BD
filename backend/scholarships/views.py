@@ -80,6 +80,8 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
         level_param = self.request.query_params.get('level')
         category_param = self.request.query_params.get('category')
         min_cgpa_param = self.request.query_params.get('min_cgpa')
+        min_ielts_param = self.request.query_params.get('min_ielts')
+        nlp_query = self.request.query_params.get('nlp') or self.request.query_params.get('smart_search')
         
         queryset = Scholarship.objects.all()
         
@@ -142,6 +144,77 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
                     from rest_framework.exceptions import ValidationError
                     # IEC4-3: Non-numeric CGPA -> HTTP 400 Bad Request
                     raise ValidationError({'min_cgpa': ['Enter a number.']})
+
+            # IELTS Filter (0.0 <= min_ielts <= 9.0)
+            if min_ielts_param is not None and min_ielts_param != '':
+                try:
+                    ielts_val = float(min_ielts_param)
+                    if ielts_val > 9.0 or ielts_val < 0.0:
+                        queryset = queryset.none()
+                    else:
+                        # Find scholarships where required IELTS is <= user's IELTS score,
+                        # or where eligibility/description specifies an IELTS threshold <= user's IELTS
+                        matched_ids = []
+                        import re
+                        for s in queryset:
+                            required_ielts = None
+                            if s.min_ielts is not None:
+                                try:
+                                    required_ielts = float(s.min_ielts)
+                                except (ValueError, TypeError):
+                                    pass
+                            if required_ielts is None:
+                                combined_text = f"{s.eligibility or ''} {s.description or ''}"
+                                ielts_matches = re.findall(r'ielts[^\d]*(\d(?:\.\d)?)', combined_text, re.IGNORECASE)
+                                if ielts_matches:
+                                    try:
+                                        required_ielts = float(ielts_matches[0])
+                                    except (ValueError, TypeError):
+                                        pass
+
+                            # If no IELTS restriction is specified, user is eligible;
+                            # if required IELTS exists, check if user's score satisfies it.
+                            if required_ielts is None or required_ielts <= ielts_val:
+                                matched_ids.append(s.id)
+                        queryset = queryset.filter(id__in=matched_ids)
+                except (ValueError, TypeError):
+                    from rest_framework.exceptions import ValidationError
+                    raise ValidationError({'min_ielts': ['Enter a valid IELTS score between 0.0 and 9.0.']})
+
+            # NLP Semantic / Natural Language Search
+            if nlp_query and nlp_query.strip():
+                query_str = nlp_query.strip().lower()
+                all_current = list(queryset)
+                if all_current:
+                    doc_texts = []
+                    for s in all_current:
+                        st = f"{s.title} {s.provider or ''} {s.country or ''} {s.category or ''} {s.level or ''} {s.field or ''} {s.description or ''} {s.eligibility or ''}".lower()
+                        doc_texts.append(st)
+
+                    matched_ids_ranked = []
+                    if SKLEARN_AVAILABLE and TfidfVectorizer and cosine_similarity:
+                        try:
+                            vec = TfidfVectorizer(stop_words='english')
+                            matrix = vec.fit_transform([query_str] + doc_texts)
+                            sims = cosine_similarity(matrix[0:1], matrix[1:]).flatten()
+                            # Filter anything with similarity > 0.05 and sort descending
+                            ranked = sorted(zip(all_current, sims), key=lambda x: x[1], reverse=True)
+                            matched_ids_ranked = [s.id for s, score in ranked if score > 0.04]
+                        except Exception:
+                            matched_ids_ranked = []
+
+                    if not matched_ids_ranked:
+                        # Fallback token matching
+                        query_tokens = [tok for tok in re.split(r'\W+', query_str) if len(tok) > 2]
+                        scored_items = []
+                        for s, text in zip(all_current, doc_texts):
+                            hits = sum(1 for tok in query_tokens if tok in text)
+                            if hits > 0:
+                                scored_items.append((s.id, hits))
+                        scored_items.sort(key=lambda x: x[1], reverse=True)
+                        matched_ids_ranked = [sid for sid, _ in scored_items]
+
+                    queryset = queryset.filter(id__in=matched_ids_ranked)
             
         return queryset
 

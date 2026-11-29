@@ -249,13 +249,11 @@ function LoginForm() {
   );
 }
 
+import { PageSkeleton } from '@/components/SkeletonLoader';
+
 export default function LoginPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <Loader2 className="animate-spin text-primary" size={32} />
-      </div>
-    }>
+    <Suspense fallback={<PageSkeleton />}>
       <LoginForm />
     </Suspense>
   );

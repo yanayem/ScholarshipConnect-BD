@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { apiService, getAvatarUrl } from '@/lib/api';
+import { PageSkeleton } from '@/components/SkeletonLoader';
 import {
   MapPin,
   GraduationCap,
@@ -272,11 +273,7 @@ export default function ProfilePage() {
     if (user) loadStats();
   }, [user]);
 
-  if (authLoading || !user) return (
-    <div className="min-h-screen flex items-center justify-center bg-white">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-    </div>
-  );
+  if (authLoading || !user) return <PageSkeleton />;
 
   const initials = user.full_name?.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'U';
   const u = user as any;

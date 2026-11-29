@@ -101,12 +101,7 @@ function ResetPasswordForm() {
   };
 
   if (verifying) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-4">
-        <Loader2 className="animate-spin text-primary mb-3" size={36} />
-        <p className="text-slate-600 text-xs font-bold">Verifying reset link...</p>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   return (
@@ -226,13 +221,11 @@ function ResetPasswordForm() {
   );
 }
 
+import { PageSkeleton } from '@/components/SkeletonLoader';
+
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <Loader2 className="animate-spin text-primary" size={32} />
-      </div>
-    }>
+    <Suspense fallback={<PageSkeleton />}>
       <ResetPasswordForm />
     </Suspense>
   );

@@ -6,8 +6,9 @@ import { useScholarships } from '@/lib/hooks';
 import { Scholarship } from '@/types';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Search, MapPin, ArrowRight, GraduationCap, Plus, Sparkles, AlertCircle, Loader2, X, SlidersHorizontal, RotateCcw } from 'lucide-react';
+import { Search, MapPin, ArrowRight, GraduationCap, Plus, Sparkles, AlertCircle, X, SlidersHorizontal, RotateCcw, Bot, BookOpen } from 'lucide-react';
 import Header from '@/components/Header';
+import { PageSkeleton } from '@/components/SkeletonLoader';
 
 function ScholarshipListContent() {
   const searchParams = useSearchParams();
@@ -19,6 +20,10 @@ function ScholarshipListContent() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [minCgpa, setMinCgpa] = useState('');
   const [appliedMinCgpa, setAppliedMinCgpa] = useState('');
+  const [minIelts, setMinIelts] = useState('');
+  const [appliedMinIelts, setAppliedMinIelts] = useState('');
+  const [nlpQuery, setNlpQuery] = useState('');
+  const [appliedNlpQuery, setAppliedNlpQuery] = useState('');
 
   // Mobile sidebar toggle
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -43,14 +48,26 @@ function ScholarshipListContent() {
     if (appliedMinCgpa !== '') {
       params += (params ? '&' : '') + `min_cgpa=${encodeURIComponent(appliedMinCgpa)}`;
     }
+    if (appliedMinIelts !== '') {
+      params += (params ? '&' : '') + `min_ielts=${encodeURIComponent(appliedMinIelts)}`;
+    }
+    if (appliedNlpQuery !== '') {
+      params += (params ? '&' : '') + `nlp=${encodeURIComponent(appliedNlpQuery)}`;
+    }
     return params;
-  }, [appliedSearch, activeCategory, selectedCountry, appliedMinCgpa]);
+  }, [appliedSearch, activeCategory, selectedCountry, appliedMinCgpa, appliedMinIelts, appliedNlpQuery]);
 
   // SWR Hook with silent background auto-refresh & stale-while-revalidate caching
   const { data, error, isLoading, isValidating } = useScholarships(queryParams);
 
   const scholarships = data?.scholarships || [];
-  const filterError = error ? (error.status === 400 && error.data?.min_cgpa ? 'Min CGPA must be a valid number between 0.00 and 4.00.' : (error.message || 'Failed to load scholarships.')) : '';
+  const filterError = error ? (
+    error.status === 400 && error.data?.min_cgpa 
+      ? 'Min CGPA must be a valid number between 0.00 and 4.00.' 
+      : error.status === 400 && error.data?.min_ielts
+      ? 'IELTS score must be between 0.0 and 9.0.'
+      : (error.message || 'Failed to load scholarships.')
+  ) : '';
 
   useEffect(() => {
     if (countryParam) {
@@ -69,6 +86,8 @@ function ScholarshipListContent() {
   const handleApplyFilters = () => {
     setAppliedSearch(search);
     setAppliedMinCgpa(minCgpa);
+    setAppliedMinIelts(minIelts);
+    setAppliedNlpQuery(nlpQuery);
     setSidebarOpen(false); // Close on mobile after applying
   };
 
@@ -77,6 +96,10 @@ function ScholarshipListContent() {
     setAppliedSearch('');
     setMinCgpa('');
     setAppliedMinCgpa('');
+    setMinIelts('');
+    setAppliedMinIelts('');
+    setNlpQuery('');
+    setAppliedNlpQuery('');
     setSelectedCountry('');
     setActiveCategory('All');
   };
@@ -87,6 +110,8 @@ function ScholarshipListContent() {
     activeCategory !== 'All' ? activeCategory : '',
     selectedCountry,
     appliedMinCgpa,
+    appliedMinIelts,
+    appliedNlpQuery,
   ].filter(Boolean).length;
 
   return (
@@ -99,7 +124,6 @@ function ScholarshipListContent() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-xl sm:text-3xl font-bold text-slate-900 mb-1">Scholarships</h1>
-              {/* Subtle silent indicator like linkedin/twitter: only shows subtle pulse when revalidating in background */}
               {isValidating && !isLoading && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary animate-pulse">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
@@ -130,6 +154,37 @@ function ScholarshipListContent() {
             </Link>
           </div>
         </header>
+
+        {/* NLP Semantic Search Banner */}
+        <div className="mb-8 p-4 sm:p-5 bg-gradient-to-r from-primary/10 via-teal-50 to-emerald-50/50 border border-primary/20 rounded-2xl shadow-xs">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Bot className="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary" size={20} />
+              <input
+                type="text"
+                placeholder="NLP Smart Search: e.g. 'I want master scholarship in Germany for CSE with IELTS 6.5'..."
+                className="w-full pl-11 pr-4 py-3 bg-white border border-primary/20 rounded-xl outline-none focus:ring-2 focus:ring-primary/30 text-sm font-medium text-slate-900 placeholder:text-slate-400 shadow-xs"
+                value={nlpQuery}
+                onChange={(e) => setNlpQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleApplyFilters();
+                  }
+                }}
+              />
+            </div>
+            <button
+              onClick={handleApplyFilters}
+              className="px-6 py-3 bg-primary text-white rounded-xl text-xs font-black uppercase tracking-wider hover:bg-primary/90 transition-all shadow-sm flex items-center justify-center gap-2"
+            >
+              <Sparkles size={16} />
+              AI Search
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2 font-medium flex items-center gap-1.5 pl-1">
+            <Sparkles size={12} className="text-primary" /> Powered by NLP vector search to understand your natural requests and match requirements like IELTS, field & country automatically.
+          </p>
+        </div>
 
         {/* Incomplete Profile Alert Banner */}
         {profileIncomplete && (
@@ -195,7 +250,7 @@ function ScholarshipListContent() {
               </button>
             </div>
 
-            {/* Search */}
+            {/* Keyword Search */}
             <div className="mb-5">
               <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
                 Search Keyword
@@ -235,10 +290,32 @@ function ScholarshipListContent() {
               </div>
             </div>
 
+            {/* IELTS Score Filter */}
+            <div className="mb-5">
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-widest">
+                  Your IELTS Score
+                </label>
+                <span className="text-[10px] text-primary font-bold bg-primary/10 px-1.5 py-0.5 rounded">NLP Filter</span>
+              </div>
+              <div className="relative">
+                <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                <input
+                  type="text"
+                  placeholder="e.g., 6.0, 6.5, 7.0, 7.5"
+                  className="w-full pl-9 pr-3 py-2.5 border border-slate-200 bg-slate-50/50 rounded-xl outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-sm font-medium"
+                  value={minIelts}
+                  onChange={(e) => setMinIelts(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleApplyFilters()}
+                />
+              </div>
+              <p className="text-[10px] text-slate-400 mt-1">Filters scholarships matching your IELTS requirement.</p>
+            </div>
+
             {/* Min CGPA */}
             <div className="mb-5">
               <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-widest mb-2">
-                Min CGPA
+                Your CGPA
               </label>
               <input
                 type="text"
@@ -309,6 +386,12 @@ function ScholarshipListContent() {
             {activeFilterCount > 0 && (
               <div className="flex flex-wrap items-center gap-2 mb-4">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Active:</span>
+                {appliedNlpQuery && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg text-[11px] font-bold">
+                    <Sparkles size={11} /> AI: &ldquo;{appliedNlpQuery}&rdquo;
+                    <button onClick={() => { setNlpQuery(''); setAppliedNlpQuery(''); }} className="hover:bg-teal-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
+                  </span>
+                )}
                 {appliedSearch && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold">
                     &ldquo;{appliedSearch}&rdquo;
@@ -322,9 +405,15 @@ function ScholarshipListContent() {
                   </span>
                 )}
                 {selectedCountry && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg text-[11px] font-bold">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold">
                     <MapPin size={11} /> {selectedCountry}
-                    <button onClick={handleClearCountry} className="hover:bg-teal-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
+                    <button onClick={handleClearCountry} className="hover:bg-emerald-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
+                  </span>
+                )}
+                {appliedMinIelts && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold">
+                    <BookOpen size={11} /> IELTS ≥ {appliedMinIelts}
+                    <button onClick={() => { setMinIelts(''); setAppliedMinIelts(''); }} className="hover:bg-indigo-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
                   </span>
                 )}
                 {appliedMinCgpa && (
@@ -358,12 +447,24 @@ function ScholarshipListContent() {
                     <Link
                       key={item.id}
                       href={`/scholarships/${item.id}`}
+                      prefetch={true}
+                      onMouseEnter={() => {
+                        // Prefetch scholarship detail in background SWR cache on mouse hover
+                        apiService.getScholarshipDetail(item.id).catch(() => {});
+                      }}
                       className="group border border-slate-100/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:border-primary/30 transition-all bg-white hover:bg-slate-50/50 shadow-sm hover:shadow-md w-full max-w-full overflow-hidden"
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-2">
                            <h4 className="font-bold text-slate-900 group-hover:text-primary transition-colors text-base sm:text-lg truncate">{item.title}</h4>
                            {item.amount && <span className="text-[9px] bg-emerald-50 text-emerald-600 px-2.5 py-0.5 rounded-lg font-black uppercase tracking-widest border border-emerald-100">{item.amount}</span>}
+
+                           {/* IELTS badge if available */}
+                           {item.min_ielts && (
+                             <span className="text-[9px] bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-lg font-black uppercase tracking-widest border border-indigo-100 flex items-center gap-1">
+                               IELTS: {item.min_ielts}
+                             </span>
+                           )}
 
                            {/* AI Match Score Badge */}
                            {showMatchScores && score !== undefined && (
@@ -428,14 +529,7 @@ function ScholarshipListContent() {
 
 export default function ScholarshipList() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background">
-        <Header />
-        <div className="max-w-6xl mx-auto px-4 py-16 flex items-center justify-center">
-          <Loader2 className="animate-spin text-primary" size={32} />
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<PageSkeleton />}>
       <ScholarshipListContent />
     </Suspense>
   );
