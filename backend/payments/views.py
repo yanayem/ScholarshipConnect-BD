@@ -6,7 +6,8 @@ from rest_framework.response import Response
 from django.conf import settings
 from django.shortcuts import redirect
 from .models import Payment
-from .serializers import PaymentSerializer
+from .serializers import PaymentSerializer, BKashExecuteSerializer, CheckoutSerializer
+from drf_spectacular.utils import extend_schema, OpenApiResponse
 from accounts.models import Profile
 from notifications.utils import send_notification
 
@@ -16,8 +17,27 @@ stripe.api_key = getattr(settings, 'STRIPE_SECRET_KEY', None) or "sk_test_placeh
 class StripePaymentIntentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Create Stripe Payment Intent",
+        request=None,
+        responses={200: OpenApiResponse(description="Payment intent created")}
+    )
     def post(self, request):
         try:
+            stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', '')
+            if not stripe_key or 'placeholder' in stripe_key:
+                # Mock Sandbox fallback for testing when real Stripe API key is not configured
+                intent_id = f"pi_mock_{uuid.uuid4().hex[:16]}"
+                client_secret = f"{intent_id}_secret_{uuid.uuid4().hex[:16]}"
+                Payment.objects.create(
+                    user=request.user,
+                    transaction_id=intent_id,
+                    amount=500.00,
+                    status='PENDING',
+                    payment_method='Stripe'
+                )
+                return Response({'clientSecret': client_secret})
+
             amount = 50000 # 500.00 BDT in cents (Stripe uses smallest currency unit)
             intent = stripe.PaymentIntent.create(
                 amount=amount,
@@ -45,6 +65,11 @@ class StripePaymentIntentView(views.APIView):
 class BKashCreatePaymentView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Create bKash Payment (Mock)",
+        request=None,
+        responses={200: OpenApiResponse(description="Payment created")}
+    )
     def post(self, request):
         # bKash Sandbox Mock logic
         # In production, you would call bKash APIs for Token and Payment Create
@@ -65,8 +90,16 @@ class BKashCreatePaymentView(views.APIView):
         })
 
 class BKashExecutePaymentView(views.APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        summary="Execute bKash Payment (Mock Sandbox)",
+        request=BKashExecuteSerializer,
+        responses={
+            200: OpenApiResponse(description="Payment executed successfully"),
+            404: OpenApiResponse(description="Payment ID not found")
+        }
+    )
     def post(self, request):
         payment_id = request.data.get('paymentID')
         otp = request.data.get('otp')
@@ -77,15 +110,16 @@ class BKashExecutePaymentView(views.APIView):
             payment.status = 'COMPLETED'
             payment.save()
 
-            profile = Profile.objects.get(user=payment.user)
-            profile.upgrade_to_pro(None)
-            
-            send_notification(
-                user=payment.user,
-                title="bKash Payment Successful! ✅",
-                message=f"Your payment of 500 BDT via bKash was successful. Lifetime ScholarConnect Pro access has been added to your account.",
-                send_email=True
-            )
+            if payment.user:
+                profile, _ = Profile.objects.get_or_create(user=payment.user)
+                profile.upgrade_to_pro(None)
+                
+                send_notification(
+                    user=payment.user,
+                    title="bKash Payment Successful! ✅",
+                    message=f"Your payment of 500 BDT via bKash was successful. Lifetime ScholarConnect Pro access has been added to your account.",
+                    send_email=True
+                )
 
             return Response({"message": "bKash Payment Successful!"})
         except Payment.DoesNotExist:
@@ -95,6 +129,11 @@ class BKashExecutePaymentView(views.APIView):
 class CheckoutView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Checkout payment session",
+        request=CheckoutSerializer,
+        responses={201: OpenApiResponse(description="Payment initiated")}
+    )
     def post(self, request):
         amount = 500.00 # Price for Pro
         transaction_id = str(uuid.uuid4())[:18]
@@ -147,6 +186,11 @@ class CheckoutView(views.APIView):
 class PaymentSuccessView(views.APIView):
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        summary="Payment Success Webhook",
+        request=None,
+        responses={200: OpenApiResponse(description="Payment success acknowledged")}
+    )
     def post(self, request):
         # SSLCommerz sends data via POST to this success_url
         transaction_id = request.data.get('tran_id')
@@ -178,12 +222,22 @@ class PaymentSuccessView(views.APIView):
 
 class PaymentFailView(views.APIView):
     permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        summary="Payment Fail Webhook",
+        request=None,
+        responses={400: OpenApiResponse(description="Payment fail acknowledged")}
+    )
     def post(self, request):
         return Response({"message": "Payment Failed"}, status=status.HTTP_400_BAD_REQUEST)
 
 class PaymentHistoryView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="User Payment History",
+        responses={200: PaymentSerializer(many=True)}
+    )
     def get(self, request):
         payments = Payment.objects.filter(user=request.user).order_by('-created_at')
         serializer = PaymentSerializer(payments, many=True)

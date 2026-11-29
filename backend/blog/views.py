@@ -1,6 +1,7 @@
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, status, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
 from .models import BlogPost, Comment, BlogPostReaction
 from .serializers import BlogPostSerializer, CommentSerializer, BlogPostReactionSerializer
 
@@ -12,6 +13,7 @@ class IsOwnerOrStaff(permissions.BasePermission):
         owner = getattr(obj, 'author', getattr(obj, 'user', None))
         return owner == request.user or request.user.is_staff
 
+@extend_schema(summary="List or Create Blog Posts", tags=["Blog"])
 class BlogPostListCreateView(generics.ListCreateAPIView):
     serializer_class = BlogPostSerializer
     
@@ -30,6 +32,7 @@ class BlogPostListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
 
+@extend_schema(summary="Retrieve, Update or Delete Blog Post", tags=["Blog"])
 class BlogPostRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
     queryset = BlogPost.objects.all()
     serializer_class = BlogPostSerializer
@@ -38,6 +41,12 @@ class BlogPostRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
 class BlogPostCommentView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Comment on Blog Post",
+        tags=["Blog"],
+        request=inline_serializer('BlogPostCommentRequest', fields={'content': serializers.CharField()}),
+        responses={200: inline_serializer('BlogPostCommentResponse', fields={'message': serializers.CharField(), 'comments_count': serializers.IntegerField()})}
+    )
     def post(self, request, pk):
         try:
             post = BlogPost.objects.get(pk=pk)
@@ -50,6 +59,7 @@ class BlogPostCommentView(APIView):
         except BlogPost.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
 
+@extend_schema(summary="Retrieve, Update or Delete Blog Comment", tags=["Blog"])
 class CommentRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Comment.objects.all()
     serializer_class = CommentSerializer
@@ -58,6 +68,12 @@ class CommentRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
 class BlogPostReactionView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="React to Blog Post",
+        tags=["Blog"],
+        request=inline_serializer('BlogPostReactionRequest', fields={'reaction_type': serializers.CharField(required=False, default='love')}),
+        responses={200: inline_serializer('BlogPostReactionResponse', fields={'message': serializers.CharField(), 'reactions_count': serializers.IntegerField(), 'user_reaction': serializers.CharField(allow_null=True)})}
+    )
     def post(self, request, pk):
         try:
             post = BlogPost.objects.get(pk=pk)

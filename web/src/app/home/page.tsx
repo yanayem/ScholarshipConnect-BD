@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useMentorMode } from '@/context/MentorModeContext';
 import { apiService } from '@/lib/api';
+import { useAutoRefresh } from '@/lib/hooks';
 import { Scholarship } from '@/types';
 import Header from '@/components/Header';
 import {
@@ -234,101 +235,205 @@ function StudentHome({ user, scholarships, leaderboard, loading, search, setSear
 function MentorHome({ user, initials }: any) {
   const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [impact, setImpact] = useState({ scholarships: 0, discussions: 0, solved: 0 });
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const [mentorshipRes, scholarRes] = await Promise.all([
-          apiService.getMentorships(),
-          apiService.getScholarships()
-        ]);
-        if (mentorshipRes.ok) setSessions(mentorshipRes.data);
-        if (scholarRes.ok) {
-           const myScholars = (scholarRes.data as any[]).filter(s => s.submitted_by === user.id);
-           setImpact(prev => ({ ...prev, scholarships: myScholars.length }));
-        }
-      } catch (e) {} finally {
-        setLoading(false);
+  const loadData = async () => {
+    try {
+      const [mentorshipRes, scholarRes, communityRes] = await Promise.all([
+        apiService.getMentorships(),
+        apiService.getScholarships(),
+        apiService.getDiscussions()
+      ]);
+      if (mentorshipRes.ok) setSessions(mentorshipRes.data as any[]);
+      if (scholarRes.ok && user) {
+         const myScholars = (scholarRes.data as any[]).filter(s => s.submitted_by === (user.id || user.user_id));
+         const myDiscussions = (communityRes.ok ? (communityRes.data as any[]) : []).filter(d => d.author === (user.id || user.user_id));
+         setImpact({
+           scholarships: myScholars.length,
+           discussions: myDiscussions.length,
+           solved: myDiscussions.filter(d => d.is_solved).length
+         });
       }
-    };
+    } catch (e) {
+      console.error('Failed to load mentor dashboard data', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadData();
   }, [user]);
 
+  const handleUpdateStatus = async (id: number, status: string) => {
+    const statusText = status === 'approved' ? 'Accept' : (status === 'rejected' ? 'Decline' : 'Complete');
+    if (!window.confirm(`Are you sure you want to ${statusText.toLowerCase()} this session?`)) return;
+
+    setActionLoading(id);
+    try {
+      const res = await apiService.updateMentorshipStatus(id, status);
+      if (res.ok) {
+        await loadData();
+      } else {
+        alert((res.data as any)?.detail || (res.data as any)?.error || 'Failed to update session');
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const pendingSessions = sessions.filter(s => s.status === 'pending');
+  const completedSessions = sessions.filter(s => s.status === 'completed');
+  const successRate = sessions.length > 0 ? Math.round((completedSessions.length / sessions.length) * 100) : 100;
+
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-4 sm:p-8 md:p-12 shadow-sm">
-      <div className="border border-slate-200 rounded-2xl p-6 md:p-12 text-slate-900 mb-12 relative overflow-hidden bg-slate-50/30">
-         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
+    <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-8 md:p-12 shadow-sm">
+      {/* Modern Identity / Header Section */}
+      <div className="border border-slate-200 rounded-2xl p-6 md:p-10 text-slate-900 mb-10 relative overflow-hidden bg-gradient-to-br from-slate-50 via-white to-primary/5">
+         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div>
-               <p className="text-slate-500 text-sm font-medium mb-1">Welcome back,</p>
-               <h1 className="text-xl sm:text-3xl font-bold mb-4">{user.full_name}</h1>
-               <div className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md shadow-primary/10">
+               <p className="text-slate-500 text-xs sm:text-sm font-semibold mb-1">Welcome back,</p>
+               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 mb-3">{user.full_name || user.username}</h1>
+               <div className="inline-flex items-center gap-2 bg-primary text-white px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-md shadow-primary/20">
                   <ShieldCheck size={14} />
                   Verified Mentor
                </div>
             </div>
-            <div className="text-center">
-               <div className="w-24 h-24 rounded-2xl border-2 border-slate-100 flex flex-col items-center justify-center bg-white shadow-md">
-                  <span className="text-3xl font-black text-slate-900 leading-none">{user.scholar_points || 0}</span>
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mt-1.5">Points</span>
+            <div className="flex items-center gap-4">
+               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-100 flex flex-col items-center justify-center bg-white shadow-md">
+                  <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-none">{user.scholar_points || 0}</span>
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider mt-1.5">Points</span>
                </div>
             </div>
          </div>
 
-         <div className="grid grid-cols-3 gap-3 sm:gap-8 mt-8 sm:mt-12 pt-6 sm:pt-10 border-t border-slate-100 relative z-10">
+         {/* Mentor Stats Grid */}
+         <div className="grid grid-cols-3 gap-3 sm:gap-8 mt-8 sm:mt-10 pt-6 sm:pt-8 border-t border-slate-200/60 relative z-10">
             <div className="text-center">
-               <p className="text-3xl font-black text-slate-900">{sessions.length}</p>
-               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Sessions</p>
+               <p className="text-2xl sm:text-3xl font-black text-slate-900">{sessions.length}</p>
+               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Total Sessions</p>
             </div>
             <div className="text-center">
-               <p className="text-3xl font-black text-amber-500">{sessions.filter(s => s.status === 'pending').length}</p>
+               <p className="text-2xl sm:text-3xl font-black text-amber-500">{pendingSessions.length}</p>
                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Pending</p>
             </div>
             <div className="text-center">
-               <p className="text-3xl font-black text-emerald-500">98%</p>
-               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Success</p>
+               <p className="text-2xl sm:text-3xl font-black text-emerald-500">{successRate}%</p>
+               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Success Rate</p>
             </div>
          </div>
 
-         <LayoutDashboard size={200} className="absolute -bottom-20 -right-20 text-slate-200 opacity-20 pointer-events-none" />
+         <LayoutDashboard size={220} className="absolute -bottom-24 -right-20 text-slate-300 opacity-15 pointer-events-none" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-12 w-full max-w-full">
-         <div className="lg:col-span-2 space-y-12">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-10 w-full max-w-full">
+         {/* Main Content: Recent Session Requests */}
+         <div className="lg:col-span-2 space-y-8">
             <section>
-               <div className="flex justify-between items-center mb-8">
-                  <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest">Recent Requests</h3>
-                  <Link href="/mentorship/sessions" className="text-primary text-[10px] font-bold uppercase tracking-widest hover:underline">View All</Link>
+               <div className="flex justify-between items-center mb-6">
+                  <div className="flex items-center gap-2">
+                     <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">Session Requests</h3>
+                     {pendingSessions.length > 0 && (
+                        <span className="bg-amber-100 text-amber-700 text-[10px] font-black px-2 py-0.5 rounded-full">
+                           {pendingSessions.length} new
+                        </span>
+                     )}
+                  </div>
+                  <Link href="/mentorship/sessions" className="text-primary text-xs font-bold uppercase tracking-widest hover:underline flex items-center gap-1">
+                     View All Sessions <ArrowRight size={14} />
+                  </Link>
                </div>
 
                {loading ? (
-                  <div className="space-y-6">
-                     {[1, 2].map(i => <div key={i} className="h-32 border border-slate-100 rounded-xl animate-pulse"></div>)}
+                  <div className="space-y-4">
+                     {[1, 2, 3].map(i => <div key={i} className="h-32 border border-slate-100 rounded-2xl animate-pulse bg-slate-50/50"></div>)}
                   </div>
                ) : sessions.length === 0 ? (
-                  <div className="text-center py-24 border border-slate-200 border-dashed rounded-xl bg-slate-50/30">
-                     <p className="text-slate-400 text-sm font-bold">No mentorship requests yet.</p>
+                  <div className="text-center py-20 border border-slate-200 border-dashed rounded-2xl bg-slate-50/40">
+                     <Clock className="mx-auto text-slate-300 mb-3" size={36} />
+                     <p className="text-slate-500 text-sm font-bold">No mentorship requests yet.</p>
+                     <p className="text-slate-400 text-xs mt-1">Students will be able to book sessions from your mentor profile.</p>
                   </div>
                ) : (
-                  <div className="space-y-6">
-                     {sessions.slice(0, 3).map(session => (
-                        <div key={session.id} className="border border-slate-100 rounded-2xl p-8 hover:border-primary/30 transition-all bg-white shadow-sm group">
-                           <div className="flex justify-between items-start mb-6">
-                              <h4 className="font-bold text-slate-900 text-lg">{session.topic}</h4>
-                              <span className={`text-[10px] font-black uppercase px-3 py-1 rounded-lg ${
-                                 session.status === 'pending' ? 'bg-amber-50 text-amber-600 border border-amber-100' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                  <div className="space-y-4">
+                     {sessions.slice(0, 4).map(session => (
+                        <div key={session.id} className="border border-slate-200 rounded-2xl p-5 sm:p-6 hover:border-primary/40 transition-all bg-white shadow-sm hover:shadow-md group">
+                           <div className="flex flex-col sm:flex-row justify-between sm:items-start gap-2 mb-4">
+                              <div>
+                                 <h4 className="font-bold text-slate-900 text-base group-hover:text-primary transition-colors">{session.topic}</h4>
+                                 <p className="text-xs text-slate-500 font-medium mt-0.5">
+                                    Target Country: <span className="font-bold text-slate-700">{session.target_country || 'USA'}</span>
+                                 </p>
+                              </div>
+                              <span className={`self-start text-[10px] font-black uppercase px-2.5 py-1 rounded-lg ${
+                                 session.status === 'pending'
+                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    : session.status === 'approved'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200'
                               }`}>{session.status}</span>
                            </div>
-                           <div className="flex gap-6 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-8 opacity-70">
-                              <span className="flex items-center gap-2"><Calendar size={16} className="text-primary" /> {session.scheduled_date || 'TBD'}</span>
-                              <span className="flex items-center gap-2"><Clock size={16} className="text-primary" /> {session.scheduled_time || 'TBD'}</span>
+
+                           {session.message && (
+                              <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl mb-4 italic line-clamp-2">
+                                 "{session.message}"
+                              </p>
+                           )}
+
+                           <div className="flex flex-wrap gap-4 text-xs font-semibold text-slate-500 mb-5">
+                              <span className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /> {session.scheduled_date || 'Date TBD'}</span>
+                              <span className="flex items-center gap-1.5"><Clock size={14} className="text-primary" /> {session.scheduled_time || 'Time TBD'}</span>
                            </div>
-                           <div className="flex justify-between items-center pt-6 border-t border-slate-50">
-                              <div className="flex items-center gap-3">
-                                 <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 border border-slate-200 shadow-sm">{session.mentee_name?.[0]}</div>
-                                 <span className="text-sm font-bold text-slate-700">{session.mentee_name}</span>
+
+                           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-4 border-t border-slate-100">
+                              <div className="flex items-center gap-2.5">
+                                 <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs font-bold border border-primary/20">
+                                    {session.mentee_name?.[0] || 'S'}
+                                 </div>
+                                 <span className="text-xs font-bold text-slate-800">{session.mentee_name || 'Student'}</span>
                               </div>
-                              <button className="text-primary text-[10px] font-black uppercase tracking-widest hover:underline">Manage Request</button>
+
+                              <div className="flex items-center gap-2 w-full sm:w-auto">
+                                 {session.status === 'pending' && (
+                                    <>
+                                       <button
+                                          disabled={actionLoading === session.id}
+                                          onClick={() => handleUpdateStatus(session.id, 'rejected')}
+                                          className="flex-1 sm:flex-none px-3 py-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold rounded-xl transition-all"
+                                       >
+                                          Decline
+                                       </button>
+                                       <button
+                                          disabled={actionLoading === session.id}
+                                          onClick={() => handleUpdateStatus(session.id, 'approved')}
+                                          className="flex-1 sm:flex-none px-4 py-1.5 bg-primary text-white hover:bg-primary/90 text-xs font-bold rounded-xl shadow-sm transition-all"
+                                       >
+                                          Accept Request
+                                       </button>
+                                    </>
+                                 )}
+
+                                 {session.status === 'approved' && (
+                                    <>
+                                       <Link
+                                          href={`/messages`}
+                                          className="flex-1 sm:flex-none px-3 py-1.5 border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold rounded-xl transition-all text-center"
+                                       >
+                                          Message
+                                       </Link>
+                                       <button
+                                          disabled={actionLoading === session.id}
+                                          onClick={() => handleUpdateStatus(session.id, 'completed')}
+                                          className="flex-1 sm:flex-none px-3.5 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold rounded-xl transition-all"
+                                       >
+                                          Mark Done
+                                       </button>
+                                    </>
+                                 )}
+                              </div>
                            </div>
                         </div>
                      ))}
@@ -337,40 +442,60 @@ function MentorHome({ user, initials }: any) {
             </section>
          </div>
 
-         <div className="space-y-10">
-            <section className="border border-slate-100 rounded-2xl p-8 bg-slate-50/30">
-               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-8">Community Impact</h3>
-               <div className="space-y-8">
-                  <div className="flex items-center gap-5">
-                     <div className="w-12 h-12 bg-white text-blue-600 rounded-lg flex items-center justify-center border border-slate-100 shadow-sm"><GraduationCap size={24} /></div>
+         {/* Sidebar: Community Impact & Quick Actions */}
+         <div className="space-y-8">
+            <section className="border border-slate-200 rounded-2xl p-6 bg-slate-50/50">
+               <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-6">Community Impact</h3>
+               <div className="space-y-5">
+                  <div className="flex items-center gap-4 bg-white p-3.5 rounded-xl border border-slate-100 shadow-sm">
+                     <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center shrink-0">
+                        <GraduationCap size={20} />
+                     </div>
                      <div>
-                        <p className="text-xl font-black text-slate-900 leading-none">{impact.scholarships}</p>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1 font-bold">Scholarships Added</p>
+                        <p className="text-lg font-black text-slate-900 leading-tight">{impact.scholarships}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Scholarships Added</p>
                      </div>
                   </div>
-                  <div className="flex items-center gap-5">
-                     <div className="w-12 h-12 bg-white text-purple-600 rounded-lg flex items-center justify-center border border-slate-100 shadow-sm"><MessageSquare size={24} /></div>
+                  <div className="flex items-center gap-4 bg-white p-3.5 rounded-xl border border-slate-100 shadow-sm">
+                     <div className="w-10 h-10 bg-purple-50 text-purple-600 rounded-lg flex items-center justify-center shrink-0">
+                        <MessageSquare size={20} />
+                     </div>
                      <div>
-                        <p className="text-xl font-black text-slate-900 leading-none">{impact.discussions}</p>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1 font-bold">Discussions Joined</p>
+                        <p className="text-lg font-black text-slate-900 leading-tight">{impact.discussions}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Discussions Joined</p>
                      </div>
                   </div>
-                  <div className="flex items-center gap-5">
-                     <div className="w-12 h-12 bg-white text-emerald-600 rounded-lg flex items-center justify-center border border-slate-100 shadow-sm"><CheckCircle size={24} /></div>
+                  <div className="flex items-center gap-4 bg-white p-3.5 rounded-xl border border-slate-100 shadow-sm">
+                     <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center shrink-0">
+                        <CheckCircle size={20} />
+                     </div>
                      <div>
-                        <p className="text-xl font-black text-slate-900 leading-none">{impact.solved}</p>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1 font-bold">Issues Solved</p>
+                        <p className="text-lg font-black text-slate-900 leading-tight">{impact.solved}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Issues Solved</p>
                      </div>
                   </div>
                </div>
             </section>
 
-            <div className="w-full max-w-full bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 text-center shadow-sm overflow-hidden">
-               <Users size={32} className="text-primary mx-auto mb-4 opacity-30" />
-               <h4 className="font-bold text-sm mb-2 text-slate-900">Mentor Profile</h4>
-               <p className="text-[11px] text-slate-500 mb-8 font-medium leading-relaxed">Keep your university and scholarship details updated to attract more students.</p>
-               <Link href="/profile/edit" className="block w-full py-3 bg-slate-900 text-white text-[10px] font-bold rounded-lg hover:bg-slate-800 transition-colors uppercase tracking-[0.2em] shadow-md">
-                  Update Profile
+            {/* Success Story / Blog Banner */}
+            <div className="bg-slate-900 text-white rounded-2xl p-6 relative overflow-hidden shadow-lg shadow-slate-900/10">
+               <div className="relative z-10">
+                  <h4 className="font-bold text-sm mb-1">Share Your Journey</h4>
+                  <p className="text-xs text-slate-400 mb-5 leading-relaxed">Inspire students by writing scholarship success stories and tips.</p>
+                  <Link href="/blog/create" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 transition-all uppercase tracking-wider shadow-md">
+                     Write a Story <ArrowRight size={14} />
+                  </Link>
+               </div>
+               <BookOpen size={110} className="absolute -bottom-6 -right-6 text-white/5 pointer-events-none" />
+            </div>
+
+            {/* Quick Profile Card */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+               <Users size={28} className="text-primary mx-auto mb-3 opacity-60" />
+               <h4 className="font-bold text-sm mb-1 text-slate-900">Mentor Profile</h4>
+               <p className="text-xs text-slate-500 mb-6 leading-relaxed">Keep your university and scholarship details updated.</p>
+               <Link href="/profile/edit" className="block w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors uppercase tracking-wider">
+                  Edit Profile
                </Link>
             </div>
          </div>
@@ -383,46 +508,45 @@ export default function UserHomePage() {
   const { user, loading: authLoading } = useAuth();
   const { isMentorMode } = useMentorMode();
   const router = useRouter();
-  const [scholarships, setScholarships] = useState<Scholarship[]>([]);
-  const [leaderboard, setLeaderboard] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+
+  // Silent background auto-fetching & stale-while-revalidate caching (no spinner interrupt)
+  const { data: homeData, isLoading: dataLoading } = useAutoRefresh<{ scholarships: Scholarship[]; leaderboard: any[] }>(
+    user ? `home-dashboard-${user.id || (user as any).user_id}` : null,
+    async () => {
+      const [scholarRes, leaderRes] = await Promise.all([
+        apiService.getScholarships('limit=3&featured=true'),
+        apiService.getLeaderboard ? apiService.getLeaderboard() : Promise.resolve({ ok: false, data: [] })
+      ]);
+
+      let active: Scholarship[] = [];
+      let leaders: any[] = [];
+
+      if (scholarRes.ok) {
+        const data = (scholarRes.data as any)?.results ? (scholarRes.data as any).results : (scholarRes.data as unknown as Scholarship[]);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        active = (Array.isArray(data) ? data : []).filter(s => !s.deadline || new Date(s.deadline) >= today);
+      }
+      if (leaderRes.ok && Array.isArray(leaderRes.data)) {
+        leaders = leaderRes.data.slice(0, 3);
+      }
+      return { ok: true, data: { scholarships: active, leaderboard: leaders } };
+    },
+    {
+      refreshInterval: 30000,
+    }
+  );
+
+  const scholarships = homeData?.scholarships || [];
+  const leaderboard = homeData?.leaderboard || [];
+  const loading = dataLoading && scholarships.length === 0;
 
   useEffect(() => {
     if (!authLoading && !user) {
       router.push('/login');
     }
   }, [user, authLoading, router]);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [scholarRes, leaderRes] = await Promise.all([
-          apiService.getScholarships('limit=3&featured=true'),
-          apiService.getLeaderboard()
-        ]);
-
-        if (scholarRes.ok) {
-          const data = scholarRes.data as unknown as Scholarship[];
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const active = data.filter(s => !s.deadline || new Date(s.deadline) >= today);
-          setScholarships(active);
-        }
-        if (leaderRes.ok) {
-          setLeaderboard((leaderRes.data as any[]).slice(0, 3));
-        }
-      } catch (error) {
-        console.error('Failed to fetch dashboard data', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (user) {
-      fetchData();
-    }
-  }, [user]);
 
   if (authLoading || !user) {
     return (

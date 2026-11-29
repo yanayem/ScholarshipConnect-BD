@@ -25,7 +25,7 @@ export default function MentorSessionsPage() {
 
   useEffect(() => {
     if (!authLoading && !user) router.push('/login');
-    if (!authLoading && user && !user.is_staff) router.push('/home');
+    if (!authLoading && user && !user.is_staff && !user.is_mentor) router.push('/home');
   }, [user, authLoading]);
 
   useEffect(() => {

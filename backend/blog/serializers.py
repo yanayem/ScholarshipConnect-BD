@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import BlogPost, Comment, BlogPostReaction
 from django.contrib.auth.models import User
 
@@ -24,12 +25,14 @@ class CommentSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['user']
 
+    @extend_schema_field(serializers.CharField())
     def get_author_full_name(self, obj):
         try:
             return obj.user.profile.full_name or obj.user.username
         except:
             return obj.user.username
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_author_avatar_url(self, obj):
         try:
             return obj.user.profile.avatar_url
@@ -60,23 +63,27 @@ class BlogPostSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['author']
 
+    @extend_schema_field(serializers.CharField())
     def get_author_full_name(self, obj):
         try:
             return obj.author.profile.full_name or obj.author.username
         except:
             return obj.author.username
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_author_avatar_url(self, obj):
         try:
             return obj.author.profile.avatar_url
         except:
             return ""
 
+    @extend_schema_field(serializers.CharField())
     def get_author_role(self, obj):
         if obj.author.is_staff:
             return "Staff"
         return "Student"
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_reaction(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:

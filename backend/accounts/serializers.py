@@ -1,5 +1,6 @@
 from datetime import datetime, date as datetime_date
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth.models import User
 from django.db.models import Avg
 from django.db import DatabaseError
@@ -41,6 +42,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     avatar_url = serializers.SerializerMethodField()
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_avatar_url(self, obj):
         url = obj.avatar_url
         if not url:
@@ -72,6 +74,7 @@ class ProfileSerializer(serializers.ModelSerializer):
                 data[key] = 'https://' + val[7:]
         return data
 
+    @extend_schema_field(serializers.FloatField())
     def get_rating(self, obj):
         if not obj.is_mentor:
             return 0
@@ -83,6 +86,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         except:
             return 0
 
+    @extend_schema_field(serializers.IntegerField())
     def get_reviews_count(self, obj):
         if not obj.is_mentor:
             return 0
@@ -248,6 +252,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ['id', 'username', 'email', 'is_staff', 'is_superuser', 'full_name', 'avatar_url', 'profile']
         read_only_fields = ['id', 'is_staff', 'is_superuser']
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_avatar_url(self, obj):
         try:
             profile = obj.profile
@@ -265,6 +270,7 @@ class UserSerializer(serializers.ModelSerializer):
         except:
             return ""
 
+    @extend_schema_field(ProfileSerializer)
     def get_profile(self, obj):
         profile, _ = Profile.objects.get_or_create(user=obj)
         return ProfileSerializer(profile, context=self.context).data

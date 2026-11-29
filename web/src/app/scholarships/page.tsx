@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import { apiService } from '@/lib/api';
+import { useScholarships } from '@/lib/hooks';
 import { Scholarship } from '@/types';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -12,13 +13,12 @@ function ScholarshipListContent() {
   const searchParams = useSearchParams();
   const countryParam = searchParams.get('country') || '';
 
-  const [scholarships, setScholarships] = useState<Scholarship[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [selectedCountry, setSelectedCountry] = useState(countryParam);
   const [activeCategory, setActiveCategory] = useState('All');
   const [minCgpa, setMinCgpa] = useState('');
-  const [filterError, setFilterError] = useState('');
+  const [appliedMinCgpa, setAppliedMinCgpa] = useState('');
 
   // Mobile sidebar toggle
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -28,88 +28,65 @@ function ScholarshipListContent() {
   const [showMatchScores, setShowMatchScores] = useState(false);
   const [profileIncomplete, setProfileIncomplete] = useState(false);
 
-  // Module 4: Category Filter options
+  // Category Filter options
   const categories = ['All', 'Undergraduate', 'Postgraduate', 'Ph.D.', 'Postdoc'];
 
+  // Construct query parameters string for SWR key
+  const queryParams = useMemo(() => {
+    let params = appliedSearch ? `search=${encodeURIComponent(appliedSearch)}` : '';
+    if (activeCategory !== 'All') {
+      params += (params ? '&' : '') + `category=${encodeURIComponent(activeCategory)}`;
+    }
+    if (selectedCountry && selectedCountry.toLowerCase() !== 'all') {
+      params += (params ? '&' : '') + `country=${encodeURIComponent(selectedCountry)}`;
+    }
+    if (appliedMinCgpa !== '') {
+      params += (params ? '&' : '') + `min_cgpa=${encodeURIComponent(appliedMinCgpa)}`;
+    }
+    return params;
+  }, [appliedSearch, activeCategory, selectedCountry, appliedMinCgpa]);
+
+  // SWR Hook with silent background auto-refresh & stale-while-revalidate caching
+  const { data, error, isLoading, isValidating } = useScholarships(queryParams);
+
+  const scholarships = data?.scholarships || [];
+  const filterError = error ? (error.status === 400 && error.data?.min_cgpa ? 'Min CGPA must be a valid number between 0.00 and 4.00.' : (error.message || 'Failed to load scholarships.')) : '';
+
   useEffect(() => {
-    setSelectedCountry(countryParam);
-    loadScholarships(search, activeCategory, countryParam, minCgpa);
+    if (countryParam) {
+      setSelectedCountry(countryParam);
+    }
   }, [countryParam]);
-
-  const loadScholarships = async (
-    query = search,
-    category = activeCategory,
-    country = selectedCountry,
-    cgpa = minCgpa
-  ) => {
-    setLoading(true);
-    setFilterError('');
-
-    let params = query ? `search=${encodeURIComponent(query)}` : '';
-    if (category !== 'All') {
-      params += (params ? '&' : '') + `category=${encodeURIComponent(category)}`;
-    }
-    if (country && country.toLowerCase() !== 'all') {
-      params += (params ? '&' : '') + `country=${encodeURIComponent(country)}`;
-    }
-    if (cgpa !== '') {
-      params += (params ? '&' : '') + `min_cgpa=${encodeURIComponent(cgpa)}`;
-    }
-
-    try {
-      const res = await apiService.getScholarships(params);
-      if (res.ok) {
-        const all = (res.data as any)?.results ? (res.data as any).results : (res.data as unknown as Scholarship[]);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const active = (Array.isArray(all) ? all : []).filter(s => !s.deadline || new Date(s.deadline) >= today);
-        setScholarships(active);
-      } else {
-        if (res.status === 400 && res.data?.min_cgpa) {
-          setFilterError('Min CGPA must be a valid number between 0.00 and 4.00.');
-        } else {
-          setFilterError(res.data?.error || res.data?.message || 'Failed to load scholarships.');
-        }
-        setScholarships([]);
-      }
-    } catch (err: any) {
-      setFilterError('Network error while searching scholarships.');
-      setScholarships([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleCategoryChange = (cat: string) => {
     setActiveCategory(cat);
-    loadScholarships(search, cat, selectedCountry, minCgpa);
   };
 
   const handleClearCountry = () => {
     setSelectedCountry('');
-    loadScholarships(search, activeCategory, '', minCgpa);
   };
 
   const handleApplyFilters = () => {
-    loadScholarships(search, activeCategory, selectedCountry, minCgpa);
+    setAppliedSearch(search);
+    setAppliedMinCgpa(minCgpa);
     setSidebarOpen(false); // Close on mobile after applying
   };
 
   const handleClearAll = () => {
     setSearch('');
+    setAppliedSearch('');
     setMinCgpa('');
+    setAppliedMinCgpa('');
     setSelectedCountry('');
-    setFilterError('');
     setActiveCategory('All');
-    loadScholarships('', 'All', '', '');
   };
 
   // Count active filters for the badge
   const activeFilterCount = [
-    search,
+    appliedSearch,
     activeCategory !== 'All' ? activeCategory : '',
     selectedCountry,
-    minCgpa,
+    appliedMinCgpa,
   ].filter(Boolean).length;
 
   return (
@@ -120,7 +97,16 @@ function ScholarshipListContent() {
         {/* Page Header */}
         <header className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-xl sm:text-3xl font-bold text-slate-900 mb-1">Scholarships</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl sm:text-3xl font-bold text-slate-900 mb-1">Scholarships</h1>
+              {/* Subtle silent indicator like linkedin/twitter: only shows subtle pulse when revalidating in background */}
+              {isValidating && !isLoading && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary animate-pulse">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+                  Live Updating
+                </span>
+              )}
+            </div>
             <p className="text-slate-500 text-sm font-medium">Find and apply for verified international opportunities.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -166,7 +152,6 @@ function ScholarshipListContent() {
         {/* Two-column layout: Sidebar + Content */}
         <div className="flex gap-6">
           {/* ============ SIDEBAR FILTERS ============ */}
-          {/* Mobile overlay backdrop */}
           {sidebarOpen && (
             <div
               className="fixed inset-0 bg-black/30 z-40 lg:hidden"
@@ -324,10 +309,10 @@ function ScholarshipListContent() {
             {activeFilterCount > 0 && (
               <div className="flex flex-wrap items-center gap-2 mb-4">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Active:</span>
-                {search && (
+                {appliedSearch && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold">
-                    &ldquo;{search}&rdquo;
-                    <button onClick={() => { setSearch(''); loadScholarships('', activeCategory, selectedCountry, minCgpa); }} className="hover:bg-blue-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
+                    &ldquo;{appliedSearch}&rdquo;
+                    <button onClick={() => { setSearch(''); setAppliedSearch(''); }} className="hover:bg-blue-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
                   </span>
                 )}
                 {activeCategory !== 'All' && (
@@ -342,31 +327,31 @@ function ScholarshipListContent() {
                     <button onClick={handleClearCountry} className="hover:bg-teal-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
                   </span>
                 )}
-                {minCgpa && (
+                {appliedMinCgpa && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-orange-50 text-orange-700 border border-orange-200 rounded-lg text-[11px] font-bold">
-                    CGPA ≥ {minCgpa}
-                    <button onClick={() => { setMinCgpa(''); loadScholarships(search, activeCategory, selectedCountry, ''); }} className="hover:bg-orange-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
+                    CGPA ≥ {appliedMinCgpa}
+                    <button onClick={() => { setMinCgpa(''); setAppliedMinCgpa(''); }} className="hover:bg-orange-200 p-0.5 rounded-full ml-0.5"><X size={11} /></button>
                   </span>
                 )}
               </div>
             )}
 
             {/* Results count */}
-            {!loading && (
+            {!isLoading && (
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">
                 {scholarships.length} scholarship{scholarships.length !== 1 ? 's' : ''} found
               </p>
             )}
 
-            {/* Scholarship Cards */}
-            {loading ? (
+            {/* Scholarship Cards: Only show skeleton pulse when first loading and no data cached yet */}
+            {isLoading && scholarships.length === 0 ? (
               <div className="space-y-4">
                 {[1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="h-28 border border-slate-100 rounded-2xl animate-pulse bg-slate-50/30"></div>
+                  <div key={i} className="h-28 border border-slate-100 rounded-2xl animate-pulse bg-slate-50/50"></div>
                 ))}
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-4 transition-opacity duration-300">
                 {scholarships.length > 0 ? scholarships.map((item) => {
                   const score = matchScores[item.id];
                   return (

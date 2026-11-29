@@ -1,6 +1,7 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status, permissions, generics
+from rest_framework import status, permissions, generics, serializers
+from drf_spectacular.utils import extend_schema, inline_serializer
 from .services import AIService
 from .models import AIChatMessage
 from .serializers import AIChatMessageSerializer
@@ -38,6 +39,12 @@ def check_ai_limit(profile):
 class AIWriteSOPView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Write Statement of Purpose with AI",
+        tags=["AI Assistant"],
+        request=inline_serializer('AIWriteSOPRequest', fields={'scholarship_id': serializers.IntegerField()}),
+        responses={200: inline_serializer('AIWriteSOPResponse', fields={'sop': serializers.CharField(), 'usage': serializers.IntegerField(), 'limit': serializers.IntegerField()})}
+    )
     def post(self, request):
         profile = request.user.profile
         allowed, limit = check_ai_limit(profile)
@@ -63,6 +70,12 @@ class AIWriteSOPView(APIView):
 class AIReviewSOPView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Review Statement of Purpose with AI",
+        tags=["AI Assistant"],
+        request=inline_serializer('AIReviewSOPRequest', fields={'sop_text': serializers.CharField()}),
+        responses={200: inline_serializer('AIReviewSOPResponse', fields={'feedback': serializers.CharField(), 'usage': serializers.IntegerField()})}
+    )
     def post(self, request):
         profile = request.user.profile
         allowed, limit = check_ai_limit(profile)
@@ -78,6 +91,12 @@ class AIReviewSOPView(APIView):
 class AIParaphraseSOPView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Paraphrase Statement of Purpose with AI",
+        tags=["AI Assistant"],
+        request=inline_serializer('AIParaphraseSOPRequest', fields={'sop_text': serializers.CharField(), 'style': serializers.CharField(required=False, default='academic')}),
+        responses={200: inline_serializer('AIParaphraseSOPResponse', fields={'paraphrased_sop': serializers.CharField(), 'usage': serializers.IntegerField(), 'limit': serializers.IntegerField()})}
+    )
     def post(self, request):
         profile = request.user.profile
         allowed, limit = check_ai_limit(profile)
@@ -98,6 +117,12 @@ class AIParaphraseSOPView(APIView):
 class AIReviewCVView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Review CV with AI",
+        tags=["AI Assistant"],
+        request=inline_serializer('AIReviewCVRequest', fields={'cv_text': serializers.CharField()}),
+        responses={200: inline_serializer('AIReviewCVResponse', fields={'feedback': serializers.CharField(), 'usage': serializers.IntegerField()})}
+    )
     def post(self, request):
         profile = request.user.profile
         allowed, limit = check_ai_limit(profile)
@@ -113,6 +138,12 @@ class AIReviewCVView(APIView):
 class AICheckEligibilityView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Check Eligibility with AI",
+        tags=["AI Assistant"],
+        request=inline_serializer('AICheckEligibilityRequest', fields={'scholarship_id': serializers.IntegerField()}),
+        responses={200: inline_serializer('AICheckEligibilityResponse', fields={'analysis': serializers.CharField(), 'usage': serializers.IntegerField()})}
+    )
     def post(self, request):
         profile = request.user.profile
         allowed, limit = check_ai_limit(profile)
@@ -135,6 +166,12 @@ class AICheckEligibilityView(APIView):
 class AIImprovePostView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Improve Post with AI",
+        tags=["AI Assistant"],
+        request=inline_serializer('AIImprovePostRequest', fields={'content': serializers.CharField(), 'title': serializers.CharField(required=False)}),
+        responses={200: inline_serializer('AIImprovePostResponse', fields={'improved_content': serializers.CharField()})}
+    )
     def post(self, request):
         title = request.data.get('title', 'Community Discussion')
         content = request.data.get('content')
@@ -178,6 +215,12 @@ class AIChatMessageDetailView(generics.RetrieveUpdateDestroyAPIView):
 class AILiveSupportView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="AI Live Support Chat",
+        tags=["AI Assistant"],
+        request=inline_serializer('AILiveSupportRequest', fields={'message': serializers.CharField(), 'history': serializers.ListField(child=serializers.DictField(), required=False)}),
+        responses={200: inline_serializer('AILiveSupportResponse', fields={'response': serializers.CharField(), 'user_msg_id': serializers.CharField(), 'ai_msg_id': serializers.CharField()})}
+    )
     def post(self, request):
         message = request.data.get('message')
         history = request.data.get('history', [])
@@ -208,6 +251,12 @@ class AILiveSupportView(APIView):
 class AIGenerateBioView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Generate User Bio with AI",
+        tags=["AI Assistant"],
+        request=None,
+        responses={200: inline_serializer('AIGenerateBioResponse', fields={'bio': serializers.CharField(), 'usage': serializers.IntegerField()})}
+    )
     def post(self, request):
         profile = request.user.profile
         allowed, limit = check_ai_limit(profile)
@@ -398,6 +447,11 @@ def calculate_hybrid_scholarship_matches(profile, request, limit=20):
 class AIMatchmakerView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="AI Matchmaker Recommendations",
+        tags=["AI Assistant"],
+        responses={200: inline_serializer('AIMatchmakerResponse', fields={'recommendations': serializers.ListField(child=serializers.DictField()), 'profile_summary': serializers.CharField(), 'is_pro_results': serializers.BooleanField(), 'total_found': serializers.IntegerField()})}
+    )
     def get(self, request):
         try:
             profile, _ = Profile.objects.get_or_create(user=request.user)

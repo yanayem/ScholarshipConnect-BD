@@ -47,6 +47,7 @@ export default function Header() {
   const studentNav = [
     { name: 'Home', href: '/home', icon: HomeIcon },
     { name: 'Scholarships', href: '/scholarships', icon: GraduationCap },
+    { name: 'Mentors', href: '/mentorship', icon: Users },
     { name: 'Deadlines', href: '/calendar', icon: Calendar },
     { name: 'Applications', href: '/profile/applications', icon: Bookmark },
     { name: 'Community', href: '/community', icon: MessageSquare },
@@ -81,7 +82,7 @@ export default function Header() {
   ];
 
   const isAdminPath = pathname.startsWith('/admin');
-  const currentNav = (isMentorMode && user?.is_mentor && user?.is_staff)
+  const currentNav = (isMentorMode && (user?.is_mentor || user?.is_staff))
     ? mentorNav
     : studentNav;
 

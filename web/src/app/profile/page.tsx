@@ -329,8 +329,8 @@ export default function ProfilePage() {
               </div>
 
               <nav className="space-y-1">
-                 {/* Student Mode / Mentor Mode Switcher commented out
-                 {user.is_mentor ? (
+                 {/* Student Mode / Mentor Mode Switcher */}
+                 {(user.is_mentor || user.is_staff) ? (
                    <div className="px-4 py-3 flex items-center justify-between bg-primary/5 rounded-xl mb-4 border border-primary/10">
                       <div className="flex items-center gap-3">
                          <Repeat size={18} className="text-primary" />
@@ -344,18 +344,17 @@ export default function ProfilePage() {
                       </button>
                    </div>
                  ) : null}
-                 */}
 
                  {[
                    { name: 'Dashboard', icon: Trophy, href: '/profile' },
                    ...((user as any).is_staff ? [{ name: 'Admin Console', icon: ShieldCheck, href: '/admin' }] : []),
                    { name: 'My Applications', icon: Send, href: '/profile/applications' },
                    { name: 'Document Vault', icon: FileText, href: '/profile/documents' },
+                   { name: 'Find Mentors', icon: Users, href: '/mentorship' },
                    // { name: 'Saved Scholarships', icon: Bookmark, href: '/scholarships?filter=saved' },
                    // { name: 'Leaderboard', icon: Star, href: '/community/leaderboard' },
                    // { name: 'My Insights', icon: LineChart, href: '/profile/progress' },
                    // { name: 'History & Activity', icon: History, href: '/profile/activity' },
-                   // { name: 'Find Mentors', icon: Users, href: '/mentorship' },
                    // { name: 'Notifications', icon: Bell, href: '/notifications' },
                    { name: 'Account Settings', icon: Settings, href: '/settings' },
                    { name: 'Privacy Policy', icon: Lock, href: '/privacy' },

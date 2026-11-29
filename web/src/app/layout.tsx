@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { MentorModeProvider } from "@/context/MentorModeContext";
+import { SWRProvider } from "@/context/SWRProvider";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 const geistSans = Geist({
@@ -35,13 +36,15 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased pb-20 lg:pb-0 overflow-x-hidden max-w-full`} suppressHydrationWarning>
-        <AuthProvider>
-          <MentorModeProvider>
-            <ProtectedRoute>
-              {children}
-            </ProtectedRoute>
-          </MentorModeProvider>
-        </AuthProvider>
+        <SWRProvider>
+          <AuthProvider>
+            <MentorModeProvider>
+              <ProtectedRoute>
+                {children}
+              </ProtectedRoute>
+            </MentorModeProvider>
+          </AuthProvider>
+        </SWRProvider>
       </body>
     </html>
   );

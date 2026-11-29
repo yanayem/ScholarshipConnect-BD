@@ -1,7 +1,8 @@
-from rest_framework import generics, permissions, parsers, exceptions, status
+from rest_framework import generics, permissions, parsers, exceptions, status, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.throttling import UserRateThrottle, AnonRateThrottle
+from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter, OpenApiTypes
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils.decorators import method_decorator
@@ -54,10 +55,12 @@ class AdminTokenObtainPairSerializer(TokenObtainPairSerializer):
             raise exceptions.PermissionDenied("Only staff members can log in here.")
         return data
 
+@extend_schema(summary="Admin Security Login", tags=["Accounts"])
 class AdminLoginView(TokenObtainPairView):
     serializer_class = AdminTokenObtainPairSerializer
     throttle_classes = [SensitiveActionThrottle, AnonSensitiveActionThrottle]
 
+@extend_schema(summary="Retrieve or Update Profile", tags=["Accounts"])
 @method_decorator(csrf_exempt, name='dispatch')
 class ProfileView(generics.RetrieveUpdateAPIView):
     serializer_class = ProfileSerializer
@@ -90,6 +93,7 @@ class ProfileView(generics.RetrieveUpdateAPIView):
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+@extend_schema(summary="Change User Password", tags=["Accounts"])
 @method_decorator(csrf_exempt, name='dispatch')
 class ChangePasswordView(generics.UpdateAPIView):
     serializer_class = ChangePasswordSerializer
@@ -121,6 +125,18 @@ class ChangePasswordView(generics.UpdateAPIView):
 class LeaderboardView(APIView):
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        summary="Get Leaderboard",
+        tags=["Accounts"],
+        responses={200: inline_serializer('LeaderboardUser', fields={
+            'id': serializers.IntegerField(),
+            'username': serializers.CharField(),
+            'full_name': serializers.CharField(),
+            'scholar_points': serializers.IntegerField(),
+            'avatar_url': serializers.CharField(allow_blank=True, allow_null=True),
+            'is_pro': serializers.BooleanField()
+        }, many=True)}
+    )
     def get(self, request):
         """
         Ultra-safe Leaderboard View.
@@ -158,8 +174,8 @@ class LeaderboardView(APIView):
         except:
             # Emergency fallback: ensures Render never returns 500 HTML page
             return Response([], status=status.HTTP_200_OK)
-    # Note: Previous generics.ListAPIView was replaced to handle Djongo stability issues.
 
+@extend_schema(summary="List Users", tags=["Accounts"], parameters=[OpenApiParameter(name='is_staff', type=OpenApiTypes.BOOL, description='Filter users by staff status')])
 class UserListView(generics.ListAPIView):
     queryset = User.objects.all().order_by('-date_joined')
     serializer_class = UserSerializer
@@ -189,6 +205,15 @@ class UserListView(generics.ListAPIView):
 class UserDeleteView(APIView):
     permission_classes = [permissions.IsAdminUser]
 
+    @extend_schema(
+        summary="Delete User",
+        tags=["Accounts"],
+        responses={
+            204: None,
+            403: inline_serializer('UserDeleteError', fields={'error': serializers.CharField()}),
+            404: inline_serializer('UserDeleteNotFound', fields={'error': serializers.CharField()})
+        }
+    )
     def delete(self, request, pk):
         try:
             user = User.objects.get(pk=pk)
@@ -202,6 +227,17 @@ class UserDeleteView(APIView):
 class StudentAnalyticsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Get Student Analytics",
+        tags=["Accounts"],
+        responses={200: inline_serializer('StudentAnalyticsResponse', fields={
+            'applications_submitted': serializers.IntegerField(),
+            'deadlines_this_month': serializers.IntegerField(),
+            'missing_documents': serializers.ListField(child=serializers.CharField()),
+            'saved_scholarships': serializers.IntegerField(),
+            'success_rate': serializers.FloatField(),
+        })}
+    )
     def get(self, request):
         user = request.user
         today = timezone.now().date()
@@ -242,6 +278,14 @@ class StudentAnalyticsView(APIView):
 class UserActivityView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Get User Activity",
+        tags=["Accounts"],
+        responses={200: inline_serializer('UserActivityResponse', fields={
+            'activity': serializers.ListField(child=serializers.DictField()),
+            'summary': serializers.DictField()
+        })}
+    )
     def get(self, request):
         user = request.user
         from community.models import Discussion, DiscussionComment
@@ -260,6 +304,18 @@ class UserActivityView(APIView):
 class UpgradeToProView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Upgrade User to Pro",
+        tags=["Accounts"],
+        request=None,
+        responses={200: inline_serializer('UpgradeToProResponse', fields={
+            'message': serializers.CharField(),
+            'remaining_points': serializers.IntegerField(),
+            'expiry': serializers.CharField(allow_null=True),
+            'is_pro': serializers.BooleanField(),
+            'profile': ProfileSerializer()
+        })}
+    )
     def post(self, request):
         profile = request.user.profile
         cost = 200
@@ -282,6 +338,15 @@ class UpgradeToProView(APIView):
 class AutocompleteView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Autocomplete Query Suggestions",
+        tags=["Accounts"],
+        parameters=[
+            OpenApiParameter(name='type', type=str, description='Field type to autocomplete (country, field, skills, interests)'),
+            OpenApiParameter(name='q', type=str, description='Search query')
+        ],
+        responses={200: serializers.ListSerializer(child=serializers.CharField())}
+    )
     def get(self, request):
         query_type = request.query_params.get('type')
         search = request.query_params.get('q', '').lower()
@@ -307,6 +372,7 @@ class AutocompleteView(APIView):
             results = [r for r in results if search in r.lower()]
         return Response(sorted(results[:10]))
 
+@extend_schema(summary="List Admin Activity Logs", tags=["Accounts"])
 class AdminActivityLogListView(generics.ListAPIView):
     queryset = AdminActivityLog.objects.all().order_by('-created_at')
     serializer_class = AdminActivityLogSerializer
@@ -352,6 +418,15 @@ class ForgotPasswordView(APIView):
     serializer_class = ForgotPasswordSerializer
     throttle_classes = [SensitiveActionThrottle, AnonSensitiveActionThrottle]
 
+    @extend_schema(
+        summary="Forgot Password",
+        tags=["Accounts"],
+        request=ForgotPasswordSerializer,
+        responses={200: inline_serializer('ForgotPasswordResponse', fields={
+            'message': serializers.CharField(),
+            'temp_password_sent': serializers.BooleanField()
+        })}
+    )
     def post(self, request):
         serializer = self.serializer_class(data=request.data)
         if serializer.is_valid():
@@ -419,6 +494,12 @@ class ForgotPasswordView(APIView):
 class UpdateFCMTokenView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Update FCM Token",
+        tags=["Accounts"],
+        request=inline_serializer('UpdateFCMTokenRequest', fields={'fcm_token': serializers.CharField()}),
+        responses={200: inline_serializer('UpdateFCMTokenResponse', fields={'message': serializers.CharField()})}
+    )
     def post(self, request):
         fcm_token = request.data.get('fcm_token')
         if not fcm_token:
@@ -430,6 +511,7 @@ class UpdateFCMTokenView(APIView):
         
         return Response({"message": "FCM token updated successfully"}, status=status.HTTP_200_OK)
 
+@extend_schema(summary="Get Public Profile", tags=["Accounts"])
 class PublicProfileView(generics.RetrieveAPIView):
     queryset = User.objects.all()
     serializer_class = UserSerializer
@@ -440,6 +522,12 @@ class SendOTPView(APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [SensitiveActionThrottle]
 
+    @extend_schema(
+        summary="Send OTP Code",
+        tags=["Accounts"],
+        request=inline_serializer('SendOTPRequest', fields={'email': serializers.EmailField()}),
+        responses={200: inline_serializer('SendOTPResponse', fields={'message': serializers.CharField()})}
+    )
     def post(self, request):
         email = request.data.get('email')
         if not email:
@@ -467,6 +555,12 @@ class SendOTPView(APIView):
 class VerifyOTPView(APIView):
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        summary="Verify OTP Code",
+        tags=["Accounts"],
+        request=inline_serializer('VerifyOTPRequest', fields={'email': serializers.EmailField(), 'otp': serializers.CharField()}),
+        responses={200: inline_serializer('VerifyOTPResponse', fields={'message': serializers.CharField(), 'verified': serializers.BooleanField()})}
+    )
     def post(self, request):
         email = request.data.get('email')
         otp = request.data.get('otp')

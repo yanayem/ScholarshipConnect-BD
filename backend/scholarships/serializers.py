@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import Scholarship
 from decimal import Decimal
 from applications.models import SavedScholarship, ScholarshipApplication
@@ -23,6 +24,7 @@ class ScholarshipSerializer(serializers.ModelSerializer):
         except (ValueError, TypeError, Decimal.InvalidOperation):
             return None
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_saved(self, obj):
         saved_dict = self.context.get('saved_dict')
         if saved_dict is not None:
@@ -33,6 +35,7 @@ class ScholarshipSerializer(serializers.ModelSerializer):
             return SavedScholarship.objects.filter(user=request.user, scholarship=obj).exists()
         return False
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_save_id(self, obj):
         saved_dict = self.context.get('saved_dict')
         if saved_dict is not None:
@@ -44,12 +47,14 @@ class ScholarshipSerializer(serializers.ModelSerializer):
             return saved.id if saved else None
         return None
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_applied(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
             return ScholarshipApplication.objects.filter(user=request.user, scholarship=obj).exists()
         return False
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_application_status(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:

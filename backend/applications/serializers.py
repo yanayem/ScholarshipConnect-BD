@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import SavedScholarship, ScholarshipApplication, UserDocument
 from scholarships.serializers import ScholarshipSerializer
 
@@ -30,12 +31,14 @@ class ScholarshipApplicationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['user']
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_user_avatar_url(self, obj):
         try:
             return obj.user.profile.avatar_url
         except:
             return ""
 
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_user_documents(self, obj):
         # Only include documents if request is by staff or the owner
         request = self.context.get('request')
@@ -50,7 +53,7 @@ class ScholarshipApplicationSerializer(serializers.ModelSerializer):
         return []
 
 class UserDocumentSerializer(serializers.ModelSerializer):
-    status = serializers.ReadOnlyField()
+    status = serializers.CharField(read_only=True)
 
     class Meta:
         model = UserDocument

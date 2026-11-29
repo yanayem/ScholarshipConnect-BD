@@ -1,5 +1,6 @@
 import json
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import Discussion, DiscussionComment, PollOption, PollVote, Story, StoryReaction, MentorshipSession, Report, MentorConnection, ChatMessage, MentorReview
 from django.contrib.auth.models import User
 from accounts.models import Profile

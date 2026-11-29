@@ -1,7 +1,8 @@
-from rest_framework import generics, permissions, parsers, status
+from rest_framework import generics, permissions, parsers, status, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import ValidationError
+from drf_spectacular.utils import extend_schema, inline_serializer
 from django.conf import settings
 from .models import SavedScholarship, ScholarshipApplication, UserDocument
 from .serializers import (
@@ -28,6 +29,7 @@ class SavedScholarshipListCreateView(generics.ListCreateAPIView):
 # Remove a specific scholarship from the user's saved list.
 # ==========================
 class SavedScholarshipDestroyView(generics.DestroyAPIView):
+    serializer_class = SavedScholarshipSerializer
     permission_classes = [permissions.IsAuthenticated]
     
     def get_queryset(self):
@@ -225,6 +227,11 @@ class DocumentDetailView(generics.RetrieveUpdateDestroyAPIView):
 class ApplicationDocumentRemoveView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Remove Document from Application",
+        tags=["Applications"],
+        responses={200: inline_serializer('DocumentRemoveResponse', fields={'message': serializers.CharField()})}
+    )
     def delete(self, request, pk, doc_id):
         try:
             application = ScholarshipApplication.objects.get(pk=pk, user=request.user)
@@ -242,6 +249,11 @@ class ApplicationDocumentRemoveView(APIView):
 class ScholarshipApplicationUpdateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(
+        summary="Retrieve Application Details",
+        tags=["Applications"],
+        responses={200: ScholarshipApplicationSerializer}
+    )
     def get(self, request, pk):
         try:
             admin_emails_str = getattr(settings, 'ADMIN_EMAILS', '')
@@ -257,6 +269,12 @@ class ScholarshipApplicationUpdateView(APIView):
         except ScholarshipApplication.DoesNotExist:
             return Response({"error": "Application not found"}, status=status.HTTP_404_NOT_FOUND)
 
+    @extend_schema(
+        summary="Update Application Status",
+        tags=["Applications"],
+        request=inline_serializer('ApplicationUpdateStatusRequest', fields={'status': serializers.CharField()}),
+        responses={200: ScholarshipApplicationSerializer}
+    )
     def patch(self, request, pk):
         try:
             admin_emails_str = getattr(settings, 'ADMIN_EMAILS', '')
