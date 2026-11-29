@@ -541,7 +541,7 @@ export default function UserHomePage() {
 
   const scholarships = homeData?.scholarships || [];
   const leaderboard = homeData?.leaderboard || [];
-  const loading = dataLoading && scholarships.length === 0;
+  const loading = !homeData && dataLoading;
 
   useEffect(() => {
     if (!authLoading && !user) {
