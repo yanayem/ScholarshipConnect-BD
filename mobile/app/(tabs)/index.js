@@ -506,6 +506,20 @@ function MentorHome({ user }) {
                   <Text style={styles.quickActionLabel}>Edit Profile</Text>
               </TouchableOpacity>
 
+              <TouchableOpacity style={[styles.quickActionCard, { backgroundColor: '#E6F7F5' }]} onPress={() => router.push('/universities')}>
+                  <View style={[styles.quickActionIcon, { backgroundColor: '#CCF0EB' }]}>
+                    <MaterialIcons name="account-balance" size={20} color="#2A9D8F" />
+                  </View>
+                  <Text style={styles.quickActionLabel}>Universities</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[styles.quickActionCard, { backgroundColor: '#F3E8FF' }]} onPress={() => router.push('/professors')}>
+                  <View style={[styles.quickActionIcon, { backgroundColor: '#E9D5FF' }]}>
+                    <MaterialIcons name="groups" size={20} color="#7C3AED" />
+                  </View>
+                  <Text style={styles.quickActionLabel}>Professors</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity style={[styles.quickActionCard, { backgroundColor: '#FFF7ED' }]} onPress={() => router.push('/notifications')}>
                   <View style={[styles.quickActionIcon, { backgroundColor: '#FFEDD5' }]}>
                     <MaterialIcons name="notifications" size={20} color="#EA580C" />

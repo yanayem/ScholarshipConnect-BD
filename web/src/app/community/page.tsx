@@ -423,7 +423,7 @@ export default function CommunityPage() {
             <span>Feed & Discussions</span>
           </button>
 
-          {/* <button
+          <button
             onClick={() => setActiveTab('mentors')}
             className={`flex items-center gap-2.5 px-6 py-3 font-extrabold text-xs tracking-wider uppercase border-b-2 transition-all ${
               activeTab === 'mentors'
@@ -438,7 +438,7 @@ export default function CommunityPage() {
                 {mentors.length}
               </span>
             )}
-          </button> */}
+          </button>
         </div>
       </section>
 
@@ -759,85 +759,74 @@ export default function CommunityPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="bg-gradient-to-r from-slate-900 via-primary to-slate-900 rounded-3xl p-8 sm:p-10 text-white shadow-xl relative overflow-hidden">
-              <div className="max-w-2xl relative z-10">
-                <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-1 rounded-full w-fit text-xs font-black uppercase tracking-widest mb-4 border border-white/20">
-                  <ShieldCheck size={16} className="text-emerald-400" />
-                  <span>Verified Mentors</span>
-                </div>
-                <h2 className="text-2xl sm:text-4xl font-black tracking-tight mb-3">
-                  Connect with Verified Mentors
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="max-w-xl">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mb-1.5">
+                  Talk to seniors who&apos;ve been there
                 </h2>
-                <p className="text-white/80 text-xs sm:text-sm leading-relaxed font-medium mb-6">
-                  Get 1-on-1 guidance for your scholarship journey from top students and graduates who have successfully navigated the process.
+                <p className="text-slate-600 text-sm leading-relaxed">
+                  Reach out to Bangladeshi students and graduates studying abroad for honest advice on applications, SOPs, and life after admission.
                 </p>
-                <Link
-                  href="/mentorship"
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-white text-slate-900 font-extrabold text-xs uppercase tracking-wider rounded-2xl hover:bg-slate-100 transition-all shadow-lg"
-                >
-                  Browse All Mentors
-                  <ArrowRight size={16} />
-                </Link>
               </div>
+              <Link
+                href="/mentorship"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 text-white font-semibold text-xs rounded-xl hover:bg-slate-800 transition-colors shrink-0"
+              >
+                See all mentors
+                <ArrowRight size={15} />
+              </Link>
             </div>
 
             {mentors.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
-                <Users size={48} className="mx-auto text-slate-300 mb-3" />
-                <h3 className="font-bold text-slate-800 text-base">No mentors listed yet</h3>
-                <p className="text-slate-500 text-xs mt-1">Check back soon for available mentors!</p>
+              <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
+                <Users size={40} className="mx-auto text-slate-300 mb-3" />
+                <h3 className="font-semibold text-slate-800 text-base">No mentors available right now</h3>
+                <p className="text-slate-500 text-sm mt-1">Check back in a bit — new mentors join regularly.</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {mentors.map((mentor) => {
                   const avatar = getAvatarUrl(mentor) || getAvatarUrl(mentor.user);
                   return (
                     <div
                       key={mentor.id || mentor.user_id}
-                      className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                      className="bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300 transition-colors flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-center gap-4 mb-4">
-                          <div className="relative">
-                            <div className="w-16 h-16 rounded-full bg-slate-100 border-2 border-primary/20 overflow-hidden flex items-center justify-center font-black text-slate-600 text-xl shadow-sm">
-                              {avatar ? (
-                                <img src={avatar} className="w-full h-full object-cover" alt="" />
-                              ) : (
-                                (mentor.full_name || mentor.username || 'M')[0]
-                              )}
-                            </div>
-                            {mentor.is_pro && (
-                              <div className="absolute -bottom-1 -right-1 bg-amber-400 text-slate-900 rounded-full p-1 border-2 border-white shadow-sm" title="Pro Mentor">
-                                <Star size={10} className="fill-slate-900" />
-                              </div>
+                        <div className="flex items-center gap-3.5 mb-3.5">
+                          <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center font-semibold text-slate-600 text-base shrink-0">
+                            {avatar ? (
+                              <img src={avatar} className="w-full h-full object-cover" alt="" />
+                            ) : (
+                              (mentor.full_name || mentor.username || 'M')[0]
                             )}
                           </div>
-                          <div>
-                            <h4 className="font-bold text-slate-900 text-base">
+                          <div className="min-w-0">
+                            <h4 className="font-semibold text-slate-900 text-base truncate">
                               {mentor.full_name || mentor.username}
                             </h4>
-                            <span className="inline-block bg-primary/10 text-primary text-[10px] font-black px-2 py-0.5 rounded-md mt-1">
-                              {mentor.university || 'Verified Mentor'}
-                            </span>
+                            <p className="text-slate-500 text-xs truncate mt-0.5">
+                              {mentor.university || 'Mentor'}
+                            </p>
                           </div>
                         </div>
 
-                        <p className="text-slate-600 text-xs font-medium line-clamp-2 mb-4 leading-relaxed">
-                          {mentor.expertise_areas || mentor.major_course || mentor.bio || 'Higher Education & Scholarship Guidance'}
+                        <p className="text-slate-600 text-sm line-clamp-2 mb-4 leading-relaxed">
+                          {mentor.expertise_areas || mentor.major_course || mentor.bio || 'Happy to help with scholarship applications and study abroad questions.'}
                         </p>
                       </div>
 
-                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
                         <button
                           onClick={() => handleOpenMentorReviews(mentor)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all border border-slate-200"
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-xs font-medium rounded-lg transition-colors"
                         >
-                          <MessageCircle size={14} className="text-primary" />
+                          <MessageCircle size={14} />
                           <span>Comments</span>
                         </button>
                         <Link
                           href={`/mentorship/${mentor.user_id || mentor.id}`}
-                          className="px-4 py-1.5 bg-primary text-white text-xs font-extrabold rounded-xl hover:bg-primary/90 transition-all shadow-sm"
+                          className="px-3.5 py-1.5 bg-primary text-white text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors"
                         >
                           View Profile
                         </Link>

@@ -74,13 +74,19 @@ export default function ScholarshipDetails() {
   const { showToast, ToastComponent } = useToast();
 
   const loadData = async () => {
-    if (!id || id === 'undefined') return;
+    if (!id || id === 'undefined') {
+      setError('Invalid scholarship ID.');
+      setLoading(false);
+      return;
+    }
 
+    let hasCached = false;
     // 1. Try Cache First
     try {
         const cached = await cacheService.get(`scholarship_detail_${id}`);
         const cachedProfile = await cacheService.get('user_profile');
         if (cached) {
+            hasCached = true;
             setDetails(cached);
             setLoading(false);
         }
@@ -88,26 +94,25 @@ export default function ScholarshipDetails() {
     } catch (e) {}
 
     try {
-      const [res, staffStatus, profileRes] = await Promise.all([
-        apiService.getScholarshipDetail(id),
-        apiService.isStaff(),
-        apiService.getProfile()
-      ]);
+      const res = await apiService.getScholarshipDetail(id);
 
       if (res.ok && res.data) {
         setDetails(res.data);
-        setIsAdmin(staffStatus);
-        if (profileRes.ok) {
-            setUser(profileRes.data);
-            await cacheService.set('user_profile', profileRes.data, 30);
-        }
-        // Save detail to cache
         await cacheService.set(`scholarship_detail_${id}`, res.data, 30); // Cache for 30 mins
-      } else if (!details) {
+      } else if (!hasCached) {
         setError(res.data?.error || 'Scholarship details could not be retrieved.');
       }
+
+      // Load user/staff info without blocking scholarship details
+      Promise.allSettled([apiService.isStaff(), apiService.getProfile()]).then(([staffRes, profileRes]) => {
+        if (staffRes.status === 'fulfilled') setIsAdmin(staffRes.value);
+        if (profileRes.status === 'fulfilled' && profileRes.value?.ok) {
+          setUser(profileRes.value.data);
+          cacheService.set('user_profile', profileRes.value.data, 30).catch(() => {});
+        }
+      });
     } catch (err) {
-      if (!details) setError('Network error. Check your connection.');
+      if (!hasCached) setError('Network error. Check your connection.');
     } finally {
       setLoading(false);
     }

@@ -219,6 +219,19 @@ function StudentHome({ user, scholarships, leaderboard, loading, search, setSear
              </Link>
           </div>
 
+          <div className="w-full max-w-full bg-gradient-to-br from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl p-5 sm:p-8 text-center shadow-sm overflow-hidden">
+             <div className="w-12 h-12 bg-teal-600 text-white rounded-xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-teal-600/20">
+                <GraduationCap size={24} />
+             </div>
+             <h4 className="text-sm font-bold text-slate-900 mb-2">University Explorer</h4>
+             <p className="text-[10px] text-slate-500 mb-6 leading-relaxed font-bold uppercase tracking-wider">
+                Browse 10,000+ universities & faculties worldwide.
+             </p>
+             <Link href="/universities" className="block w-full py-3 bg-teal-600 text-white text-[10px] font-black rounded-xl hover:bg-teal-700 transition-colors uppercase tracking-widest shadow-sm">
+               Explore Now
+             </Link>
+          </div>
+
           <div className="w-full max-w-full bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 text-center shadow-sm overflow-hidden">
              <Plus size={32} className="text-primary mx-auto mb-4 opacity-30" />
              <h4 className="font-bold text-sm mb-2 text-slate-900">Add Scholarship</h4>
@@ -497,6 +510,18 @@ function MentorHome({ user, initials }: any) {
                <p className="text-xs text-slate-500 mb-6 leading-relaxed">Keep your university and scholarship details updated.</p>
                <Link href="/profile/edit" className="block w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors uppercase tracking-wider">
                   Edit Profile
+               </Link>
+            </div>
+
+            {/* University Explorer Card */}
+            <div className="bg-gradient-to-br from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl p-6 text-center shadow-sm">
+               <div className="w-12 h-12 mx-auto mb-3 rounded-xl bg-teal-100 flex items-center justify-center">
+                  <GraduationCap size={24} className="text-teal-600" />
+               </div>
+               <h4 className="font-bold text-sm mb-1 text-slate-900">University Explorer</h4>
+               <p className="text-xs text-slate-500 mb-6 leading-relaxed">Search 10,000+ universities worldwide in real-time.</p>
+               <Link href="/universities" className="block w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition-colors uppercase tracking-wider">
+                  Explore Universities
                </Link>
             </div>
          </div>
