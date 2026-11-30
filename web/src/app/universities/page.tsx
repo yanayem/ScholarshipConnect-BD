@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Search, MapPin, Globe, ExternalLink, GraduationCap, Building2, ArrowLeft, Filter, BookOpen, Beaker, Scale, Palette, Computer, Stethoscope, Sprout, Landmark, ChevronRight } from 'lucide-react';
+import { Search, MapPin, Globe, ExternalLink, GraduationCap, Building2, ArrowLeft, Filter, BookOpen, Beaker, Scale, Palette, Computer, Stethoscope, Sprout, Landmark, Mail } from 'lucide-react';
 import Link from 'next/link';
 import Header from '@/components/Header';
 
@@ -11,7 +11,6 @@ const CACHE_KEY = 'scbd_loaded_universities_v1';
 // ─── Popular Countries ──────────────────────────────────────────────────────
 const POPULAR_COUNTRIES = [
   { name: 'All', code: '', iso: '' },
-  { name: 'Bangladesh', code: 'bangladesh', iso: 'bd' },
   { name: 'United States', code: 'united states', iso: 'us' },
   { name: 'United Kingdom', code: 'united kingdom', iso: 'gb' },
   { name: 'Canada', code: 'canada', iso: 'ca' },
@@ -56,6 +55,8 @@ const FACULTY_KEYWORDS: Record<string, string[]> = {
   Education: ['education', 'teacher', 'pedagog'],
 };
 
+const ITEMS_PER_PAGE = 51;
+
 interface University {
   name: string;
   country: string;
@@ -80,10 +81,11 @@ export default function UniversitiesPage() {
   });
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
-  const [selectedCountry, setSelectedCountry] = useState('bangladesh');
+  const [selectedCountry, setSelectedCountry] = useState('');
   const [selectedFaculty, setSelectedFaculty] = useState('All Fields');
   const [hasSearched, setHasSearched] = useState(false);
-  const [statusNote, setStatusNote] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const fetchedCountries = useRef<Set<string>>(new Set());
   const searchTimeout = useRef<NodeJS.Timeout | null>(null);
 
   const mergeUniversities = useCallback((incoming: University[], existing: University[]) => {
@@ -102,16 +104,15 @@ export default function UniversitiesPage() {
     return merged;
   }, []);
 
-  // ── Fetch Universities ────────────────────────────────────────────────────
+  // ── Fetch Universities (silent background merge, no visible spinner) ───────
   const fetchUniversities = useCallback(async (searchQuery = '', country = '') => {
     setLoading(true);
-    setStatusNote('');
     try {
       let url = `${API_BASE}?`;
       const params: string[] = [];
       if (searchQuery.trim()) params.push(`name=${encodeURIComponent(searchQuery.trim())}`);
       if (country) params.push(`country=${encodeURIComponent(country)}`);
-      if (params.length === 0) params.push('country=bangladesh');
+      if (params.length === 0) params.push('country=united states');
 
       url += params.join('&');
       const response = await fetch(url);
@@ -126,44 +127,54 @@ export default function UniversitiesPage() {
           } catch {}
           return next;
         });
-      } else {
-        setStatusNote('No new universities matched that query — showing previously loaded universities.');
+        if (country) fetchedCountries.current.add(country.toLowerCase());
       }
       setHasSearched(true);
     } catch (error) {
       console.error('University API Error:', error);
-      setStatusNote('Could not fetch new universities right now — showing loaded list.');
     } finally {
       setLoading(false);
     }
   }, [mergeUniversities]);
 
-  // ── Load Bangladesh on mount ──────────────────────────────────────────────
+  // ── Load United States on mount ───────────────────────────────────────────
   useEffect(() => {
-    fetchUniversities('', 'bangladesh');
+    fetchUniversities('', 'united states');
   }, [fetchUniversities]);
 
-  // ── Debounced Search / Country Fetch ──────────────────────────────────────
+  // ── Debounced Search (only when search text changes, not country) ─────────
   useEffect(() => {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    if (!search.trim()) return;
     searchTimeout.current = setTimeout(() => {
-      if (search.trim().length >= 2 || selectedCountry) {
+      if (search.trim().length >= 2) {
         fetchUniversities(search, selectedCountry);
       }
     }, 400);
     return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
-  }, [search, selectedCountry, fetchUniversities]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   const handleCountrySelect = (countryCode: string) => {
+    setCurrentPage(1);
     setSelectedCountry(countryCode);
-    setStatusNote('');
+    // "All" — no fetch needed; just show the full cached pool sorted alphabetically
+    if (!countryCode) return;
+    // Skip fetch if we already loaded this country (unless there's a search query)
+    if (!search.trim() && fetchedCountries.current.has(countryCode.toLowerCase())) return;
+    fetchUniversities(search, countryCode);
   };
 
   // ── Client-side filtering on the persistent pool ──────────────────────────
   const filteredUniversities = useMemo(() => {
-    return universities.filter((uni) => {
-      if (selectedCountry && (uni.country || '').toLowerCase() !== selectedCountry.toLowerCase()) {
-        return false;
+    const selectedCountryObj = POPULAR_COUNTRIES.find((c) => c.code === selectedCountry);
+    const selectedIso = selectedCountryObj?.iso?.toLowerCase() || '';
+
+    let result = universities.filter((uni) => {
+      if (selectedCountry) {
+        const matchesIso = selectedIso && (uni.alpha_two_code || '').toLowerCase() === selectedIso;
+        const matchesName = (uni.country || '').toLowerCase().includes(selectedCountry.toLowerCase());
+        if (!matchesIso && !matchesName) return false;
       }
       if (search.trim()) {
         const q = search.trim().toLowerCase();
@@ -180,11 +191,28 @@ export default function UniversitiesPage() {
       }
       return true;
     });
+
+    // "All" country → sort alphabetically by name
+    if (!selectedCountry) {
+      result = [...result].sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return result;
   }, [universities, selectedCountry, search, selectedFaculty]);
 
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCountry, search, selectedFaculty]);
+
   // Never show an empty page if we already have loaded universities
-  const isShowingFallback = filteredUniversities.length === 0 && universities.length > 0 && !loading;
-  const displayedUniversities = isShowingFallback ? universities : filteredUniversities;
+  const isShowingFallback = filteredUniversities.length === 0 && universities.length > 0;
+  const displayedUniversities = isShowingFallback ? [...universities].sort((a, b) => a.name.localeCompare(b.name)) : filteredUniversities;
+  const totalPages = Math.max(1, Math.ceil(displayedUniversities.length / ITEMS_PER_PAGE));
+  const paginatedUniversities = displayedUniversities.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -301,24 +329,10 @@ export default function UniversitiesPage() {
                 <span className="text-sm text-teal-600">• {selectedFaculty}</span>
               )}
             </div>
-            {loading && (
-              <div className="flex items-center gap-2 text-xs font-medium text-teal-700">
-                <div className="w-3.5 h-3.5 border-2 border-teal-300 border-t-teal-600 rounded-full animate-spin" />
-                <span>Loading new...</span>
-              </div>
-            )}
           </div>
         )}
 
-        {(statusNote || isShowingFallback) && (
-          <div className="mb-4 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-800">
-            {isShowingFallback
-              ? 'No exact match for this filter yet — showing previously loaded universities.'
-              : statusNote}
-          </div>
-        )}
-
-        {/* Loading (only when nothing loaded yet) */}
+        {/* Loading (only when nothing loaded yet — first visit with empty cache) */}
         {loading && universities.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-4">
             <div className="w-12 h-12 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
@@ -326,80 +340,105 @@ export default function UniversitiesPage() {
           </div>
         ) : (
           /* University Grid */
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {displayedUniversities.map((uni, idx) => (
+            {paginatedUniversities.map((uni, idx) => {
+              const officialEmail = uni.domains?.[0] ? `admissions@${uni.domains[0]}` : '';
+              return (
               <div
                 key={`${uni.name}-${uni.country}-${idx}`}
-                className="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-lg hover:border-teal-200 transition-all duration-300 group"
+                className="bg-white rounded-xl border border-slate-200 p-4 hover:border-primary/40 transition-colors flex flex-col justify-between gap-3"
               >
-                {/* Header */}
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-50 to-teal-100 flex items-center justify-center flex-shrink-0 group-hover:from-teal-100 group-hover:to-teal-200 transition">
-                    <Building2 size={22} className="text-teal-600" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-slate-800 leading-tight line-clamp-2 group-hover:text-teal-700 transition">
-                      {uni.name}
-                    </h3>
-                    <div className="flex items-center gap-1.5 mt-1.5">
-                      <MapPin size={13} className="text-slate-400" />
-                      <span className="text-sm text-slate-500">{uni.country}</span>
-                      {uni.alpha_two_code && (
-                        <span className="text-[10px] font-bold bg-teal-50 text-teal-700 px-1.5 py-0.5 rounded ml-1">
-                          {uni.alpha_two_code}
-                        </span>
-                      )}
+                <div>
+                  <div className="flex items-start gap-3 mb-2.5">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <Building2 size={18} className="text-primary" />
                     </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-slate-900 text-sm leading-snug line-clamp-2">
+                        {uni.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-1 truncate">
+                        <MapPin size={12} className="shrink-0" />
+                        <span>{uni.country}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-xs text-slate-600 pl-0.5">
+                    {officialEmail && (
+                      <a
+                        href={`mailto:${officialEmail}`}
+                        className="flex items-center gap-1.5 text-primary hover:underline truncate"
+                      >
+                        <Mail size={12} className="shrink-0" />
+                        <span className="truncate">{officialEmail}</span>
+                      </a>
+                    )}
+                    {uni.domains?.[0] && (
+                      <div className="flex items-center gap-1.5 text-slate-400 truncate">
+                        <Globe size={12} className="shrink-0" />
+                        <span className="truncate">{uni.domains[0]}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Domain */}
-                {uni.domains?.length > 0 && (
-                  <div className="flex items-center gap-2 text-sm text-slate-500 mb-4 bg-slate-50 px-3 py-2 rounded-lg">
-                    <Globe size={14} className="text-teal-500 flex-shrink-0" />
-                    <span className="truncate">{uni.domains[0]}</span>
-                  </div>
-                )}
-
-                {/* State/Province */}
-                {uni['state-province'] && (
-                  <div className="flex items-center gap-2 text-sm text-slate-500 mb-4">
-                    <MapPin size={14} className="text-slate-400" />
-                    <span>{uni['state-province']}</span>
-                  </div>
-                )}
-
                 {/* Actions */}
-                <div className="flex flex-wrap gap-2 mt-auto">
+                <div className="flex flex-wrap gap-1.5 pt-2.5 border-t border-slate-100">
                   {uni.web_pages?.length > 0 && (
                     <a
                       href={uni.web_pages[0]}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary/90 transition"
+                      className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary/90 transition"
                     >
-                      <ExternalLink size={14} />
+                      <ExternalLink size={12} />
                       Website
                     </a>
                   )}
                   <Link
                     href={`/professors?university=${encodeURIComponent(uni.name)}`}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 hover:bg-slate-200 transition"
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-100 text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-200 transition"
                   >
-                    <BookOpen size={14} />
+                    <BookOpen size={12} />
                     Professors
                   </Link>
                   <Link
                     href={`/scholarships?search=${encodeURIComponent(uni.name)}`}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-teal-50 text-teal-700 text-xs sm:text-sm font-semibold rounded-xl border border-teal-200 hover:bg-teal-100 transition"
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-primary/10 text-primary text-xs font-medium rounded-lg hover:bg-primary/15 transition"
                   >
-                    <GraduationCap size={14} />
+                    <GraduationCap size={12} />
                     Scholarships
                   </Link>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
+
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                disabled={currentPage === 1}
+                className="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50"
+              >
+                Previous
+              </button>
+              <span className="text-xs font-medium text-slate-600">
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                disabled={currentPage === totalPages}
+                className="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 disabled:opacity-40 hover:bg-slate-50"
+              >
+                Next
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
     </div>

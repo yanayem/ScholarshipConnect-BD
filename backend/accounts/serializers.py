@@ -33,14 +33,27 @@ class ProfileSerializer(serializers.ModelSerializer):
             'bio', 'linkedin_url', 'github_url', 'facebook_url', 'google_scholar_url',
             'profile_picture', 'profile_picture_url', 'avatar_url', 'updated_at',
             'scholar_points', 'is_pro', 'pro_expiry', 'is_mentor', 'mentorship_bio', 'expertise_areas',
-            'skills', 'achievements', 'rating', 'reviews_count'
+            'skills', 'achievements', 'rating', 'reviews_count', 'ai_usage_count', 'ai_daily_limit'
         ]
-        read_only_fields = ['id', 'is_staff', 'is_superuser', 'avatar_url', 'updated_at', 'scholar_points', 'pro_expiry', 'rating', 'reviews_count']
+        read_only_fields = ['id', 'is_staff', 'is_superuser', 'avatar_url', 'updated_at', 'scholar_points', 'pro_expiry', 'rating', 'reviews_count', 'ai_usage_count', 'ai_daily_limit']
         extra_kwargs = {
             'date_of_birth': {'allow_null': True, 'required': False},
         }
 
     avatar_url = serializers.SerializerMethodField()
+    ai_usage_count = serializers.SerializerMethodField()
+    ai_daily_limit = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_ai_usage_count(self, obj):
+        from django.utils import timezone
+        if getattr(obj, 'last_ai_reset', None) != timezone.now().date():
+            return 0
+        return getattr(obj, 'ai_usage_count', 0) or 0
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_ai_daily_limit(self, obj):
+        return 5
 
     @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_avatar_url(self, obj):
