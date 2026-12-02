@@ -19,23 +19,16 @@ import {
   Trash2,
   Video,
   X,
-  ArrowRight,
   BookOpen,
   Award,
-  Star,
-  LineChart,
-  MessageSquare,
-  History,
   ShieldCheck,
-  Info,
   Lock,
   Repeat,
   Users,
-  Bell,
-  Globe,
   Mail,
   Phone,
-  Link as LinkIcon
+  Link as LinkIcon,
+  LogOut
 } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
@@ -45,7 +38,6 @@ import { useMentorMode } from '@/context/MentorModeContext';
 export default function ProfilePage() {
   const { user, refreshProfile, loading: authLoading } = useAuth();
   const { isMentorMode, toggleMentorMode } = useMentorMode();
-  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ saved: 0, applied: 0, documents: 0 });
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -54,6 +46,8 @@ export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     setImageError(false);
@@ -156,18 +150,6 @@ export default function ProfilePage() {
       setUploadingPhoto(false);
     }
   };
-  const router = useRouter();
-  const pathname = usePathname();
-
-  const handleBecomeMentor = async () => {
-    if (window.confirm("Do you want to apply to become a mentor?")) {
-      const res = await apiService.updateProfile({ is_mentor: true });
-      if (res.ok) {
-        alert("You are now a Mentor!");
-        window.location.reload();
-      }
-    }
-  };
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -226,27 +208,16 @@ export default function ProfilePage() {
           })));
         }
 
-        // Group by scholarship to prioritize actual application statuses (Applied, Processing, etc.)
-        // while ensuring Saved scholarships without an application explicitly show "Saved" status.
         const scholarshipMap = new Map();
-
-        // 1. Process actual applications first
         data.filter(item => item.is_application).forEach(item => {
           const key = String(item.scholarship_id || item.title).toLowerCase().trim();
-          if (key && key !== 'n/a') {
-            scholarshipMap.set(key, item);
-          } else {
-            scholarshipMap.set(item.id, item);
-          }
+          if (key && key !== 'n/a') scholarshipMap.set(key, item);
+          else scholarshipMap.set(item.id, item);
         });
-
-        // 2. Add saved bookmarks ONLY if the user has not submitted an application for it yet
         data.filter(item => !item.is_application).forEach(item => {
           const key = String(item.scholarship_id || item.title).toLowerCase().trim();
           if (key && key !== 'n/a') {
-            if (!scholarshipMap.has(key)) {
-              scholarshipMap.set(key, item);
-            }
+            if (!scholarshipMap.has(key)) scholarshipMap.set(key, item);
           } else {
             scholarshipMap.set(item.id, item);
           }
@@ -255,7 +226,6 @@ export default function ProfilePage() {
         const allItems = Array.from(scholarshipMap.values());
         const savedCount = allItems.filter(i => i.status === 'Saved').length;
         const appliedCount = allItems.filter(i => i.status !== 'Saved').length;
-
         const docsList = Array.isArray(docsRes?.data) ? docsRes.data : (docsRes?.data?.results || []);
 
         setStats({
@@ -265,8 +235,6 @@ export default function ProfilePage() {
         });
       } catch (e) {
         console.error("Failed to load stats", e);
-      } finally {
-        setLoading(false);
       }
     };
 
@@ -280,11 +248,11 @@ export default function ProfilePage() {
   const avatarSrc = getAvatarUrl(user);
 
   const renderTags = (text: string | undefined) => {
-    if (!text) return <span className="text-slate-400 text-[10px] font-bold italic uppercase tracking-wider">Not specified</span>;
+    if (!text) return <span className="text-slate-400 text-xs italic">Not specified</span>;
     return (
-      <div className="flex flex-wrap gap-2 mt-2">
-        {text.split(',').map((tag, idx) => (
-          <span key={idx} className="bg-slate-50 text-slate-600 px-3 py-1 rounded-lg text-[10px] font-bold border border-slate-100 uppercase tracking-tighter">
+      <div className="flex flex-wrap gap-1.5 mt-2">
+        {text.split(',').filter(t => t.trim()).map((tag, idx) => (
+          <span key={idx} className="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-200">
             {tag.trim()}
           </span>
         ))}
@@ -292,365 +260,378 @@ export default function ProfilePage() {
     );
   };
 
+  const navItems = [
+    { name: 'Dashboard', icon: Trophy, href: '/profile' },
+    ...(u.is_staff ? [{ name: 'Admin Console', icon: ShieldCheck, href: '/admin' }] : []),
+    { name: 'My Applications', icon: Send, href: '/profile/applications' },
+    { name: 'Document Vault', icon: FileText, href: '/profile/documents' },
+    { name: 'Find Mentors', icon: Users, href: '/mentorship' },
+    { name: 'Account Settings', icon: Settings, href: '/settings' },
+    { name: 'Privacy Policy', icon: Lock, href: '/privacy' },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-10 lg:py-16 flex flex-col lg:flex-row gap-10">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col lg:flex-row gap-6">
         {/* Left Sidebar Navigation */}
-        <aside className="w-full lg:w-72 shrink-0 space-y-4">
-           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm overflow-hidden relative">
-              <div className="absolute top-0 left-0 w-full h-1 bg-primary"></div>
-              <div className="flex items-center gap-4 mb-8">
-                 <div className="w-12 h-12 bg-slate-100 border border-slate-200 text-primary rounded-xl flex items-center justify-center font-bold text-sm overflow-hidden">
-                    {!imageError && avatarSrc ? (
-                      <img
-                        src={avatarSrc}
-                        className="w-full h-full object-cover"
-                        alt="Avatar"
-                        onError={() => setImageError(true)}
-                      />
-                    ) : initials}
-                 </div>
-                 <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                       <p className="font-bold text-slate-900 truncate">{user.full_name}</p>
-                       {user.is_staff && (
-                         <span className="bg-slate-900 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded tracking-widest">Staff</span>
-                       )}
-                    </div>
-                    {user.is_pro && (
-                      <p className="text-[10px] font-bold text-primary uppercase tracking-wider">Scholar Pro Member</p>
-                    )}
-                 </div>
+        <aside className="w-full lg:w-68 shrink-0">
+          <div className="bg-white border border-slate-200 rounded-xl p-5 lg:sticky lg:top-6">
+            <div className="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+              <div className="w-11 h-11 bg-primary/10 border border-primary/20 text-primary rounded-xl flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+                {!imageError && avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    className="w-full h-full object-cover"
+                    alt="Avatar"
+                    onError={() => setImageError(true)}
+                  />
+                ) : initials}
               </div>
-
-              <nav className="space-y-1">
-                 {/* Student Mode / Mentor Mode Switcher */}
-                 {(user.is_mentor || user.is_staff) ? (
-                   <div className="px-4 py-3 flex items-center justify-between bg-primary/5 rounded-xl mb-4 border border-primary/10">
-                      <div className="flex items-center gap-3">
-                         <Repeat size={18} className="text-primary" />
-                         <span className="text-xs font-bold text-slate-700">{isMentorMode ? 'Mentor Mode' : 'Student Mode'}</span>
-                      </div>
-                      <button
-                        onClick={toggleMentorMode}
-                        className={`w-10 h-5 rounded-full relative transition-colors ${isMentorMode ? 'bg-primary' : 'bg-slate-300'}`}
-                      >
-                         <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${isMentorMode ? 'right-1' : 'left-1'}`}></div>
-                      </button>
-                   </div>
-                 ) : null}
-
-                 {[
-                   { name: 'Dashboard', icon: Trophy, href: '/profile' },
-                   ...((user as any).is_staff ? [{ name: 'Admin Console', icon: ShieldCheck, href: '/admin' }] : []),
-                   { name: 'My Applications', icon: Send, href: '/profile/applications' },
-                   { name: 'Document Vault', icon: FileText, href: '/profile/documents' },
-                   { name: 'Find Mentors', icon: Users, href: '/mentorship' },
-                   // { name: 'Saved Scholarships', icon: Bookmark, href: '/scholarships?filter=saved' },
-                   // { name: 'Leaderboard', icon: Star, href: '/community/leaderboard' },
-                   // { name: 'My Insights', icon: LineChart, href: '/profile/progress' },
-                   // { name: 'History & Activity', icon: History, href: '/profile/activity' },
-                   // { name: 'Notifications', icon: Bell, href: '/notifications' },
-                   { name: 'Account Settings', icon: Settings, href: '/settings' },
-                   { name: 'Privacy Policy', icon: Lock, href: '/privacy' },
-                 ].map((item) => (
-                   <Link
-                     key={item.name}
-                     href={item.href}
-                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                       pathname === item.href
-                       ? 'bg-primary text-white shadow-md'
-                       : 'text-slate-600 hover:bg-slate-50 hover:text-primary'
-                     }`}
-                   >
-                     <item.icon size={16} />
-                     <span>{item.name}</span>
-                   </Link>
-                 ))}
-              </nav>
-
-              <button
-                onClick={() => apiService.logout().then(() => router.push('/'))}
-                className="w-full flex items-center justify-center gap-2 py-2 mt-4 bg-red-50 text-red-500 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-red-100 transition-all"
-              >
-                 Log Out
-              </button>
-           </div>
-
-           {/* <div className="bg-primary/5 border border-primary/10 rounded-sm p-6 text-center">
-              <p className="text-[10px] font-bold text-primary uppercase tracking-[0.2em] mb-3">Community Rank</p>
-              <div className="w-16 h-16 bg-white border-2 border-primary/20 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
-                 <Trophy className="text-yellow-500" size={28} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="font-semibold text-sm text-slate-900 truncate">{user.full_name}</p>
+                  {user.is_staff && (
+                    <span className="bg-slate-900 text-white text-[9px] font-bold uppercase px-1.5 py-0.5 rounded">Staff</span>
+                  )}
+                </div>
+                {user.is_pro ? (
+                  <p className="text-[11px] font-semibold text-primary">Scholar Pro</p>
+                ) : (
+                  <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
+                )}
               </div>
-              <p className="text-xl font-bold text-slate-900">{u.scholar_points || 0}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Scholar Points</p>
-           </div> */}
+            </div>
+
+            {(user.is_mentor || user.is_staff) && (
+              <div className="px-3 py-2.5 flex items-center justify-between bg-primary/5 rounded-xl mb-3 border border-primary/15">
+                <div className="flex items-center gap-2">
+                  <Repeat size={15} className="text-primary" />
+                  <span className="text-xs font-semibold text-slate-700">
+                    {isMentorMode ? 'Mentor Mode' : 'Student Mode'}
+                  </span>
+                </div>
+                <button
+                  onClick={toggleMentorMode}
+                  className={`w-9 h-5 rounded-full relative transition-colors ${isMentorMode ? 'bg-primary' : 'bg-slate-300'}`}
+                >
+                  <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${isMentorMode ? 'right-1' : 'left-1'}`} />
+                </button>
+              </div>
+            )}
+
+            <nav className="space-y-1">
+              {navItems.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-primary text-white'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-primary'
+                    }`}
+                  >
+                    <item.icon size={15} />
+                    <span>{item.name}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <button
+              onClick={() => apiService.logout().then(() => router.push('/'))}
+              className="w-full flex items-center justify-center gap-2 py-2 mt-4 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 transition-colors"
+            >
+              <LogOut size={14} />
+              Log Out
+            </button>
+          </div>
         </aside>
 
         {/* Main Content Area */}
-        <div className="flex-1 bg-white border border-slate-200 rounded-sm p-4 sm:p-8 md:p-12 shadow-sm">
-          {/* Minimal Profile Header */}
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-10 mb-16">
-            <div className="relative shrink-0">
-               <div className="w-32 h-32 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-center text-primary text-2xl sm:text-4xl font-bold shadow-xl shadow-primary/5 overflow-hidden">
+        <div className="flex-1 min-w-0 space-y-5">
+          {/* Profile Hero Card */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+              {/* Avatar with Camera Menu */}
+              <div className="relative shrink-0">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 bg-primary/10 border border-slate-200 rounded-2xl flex items-center justify-center text-primary text-2xl sm:text-3xl font-bold overflow-hidden">
                   {!imageError && avatarSrc ? (
                     <img
                       src={avatarSrc}
-                      className="w-full h-full object-cover rounded-lg"
+                      className="w-full h-full object-cover"
                       alt="Avatar"
                       onError={() => setImageError(true)}
                     />
                   ) : initials}
-               </div>
-               <input
-                 type="file"
-                 ref={fileInputRef}
-                 accept="image/*"
-                 className="hidden"
-                 onChange={handleFileChange}
-               />
-               <div className="relative">
-                 <button
-                   type="button"
-                   onClick={() => setShowPhotoOptions(prev => !prev)}
-                   disabled={uploadingPhoto}
-                   title="Change profile picture"
-                   className="absolute -bottom-2 -right-2 bg-white border border-slate-200 p-2.5 rounded-lg shadow-lg text-slate-500 hover:text-primary hover:border-primary transition-all z-10 disabled:opacity-50"
-                 >
-                   {uploadingPhoto ? (
-                     <Loader2 size={18} className="animate-spin text-primary" />
-                   ) : (
-                     <Camera size={18} />
-                   )}
-                 </button>
+                </div>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPhotoOptions(prev => !prev)}
+                  disabled={uploadingPhoto}
+                  title="Change profile picture"
+                  className="absolute -bottom-2 -right-2 bg-white border border-slate-200 p-2 rounded-lg shadow-sm text-slate-600 hover:text-primary hover:border-primary transition-colors z-10 disabled:opacity-50"
+                >
+                  {uploadingPhoto ? (
+                    <Loader2 size={15} className="animate-spin text-primary" />
+                  ) : (
+                    <Camera size={15} />
+                  )}
+                </button>
 
-                 {showPhotoOptions && (
-                   <div className="absolute top-full mt-2 left-0 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-20 py-1 overflow-hidden animate-fadeIn text-left">
-                     <button
-                       type="button"
-                       onClick={handleOpenWebcam}
-                       className="w-full px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-primary-light hover:text-primary flex items-center gap-2.5 transition-colors"
-                     >
-                       <Video size={15} className="text-primary" />
-                       Take Photo (Webcam)
-                     </button>
-                     <button
-                       type="button"
-                       onClick={() => {
-                         setShowPhotoOptions(false);
-                         fileInputRef.current?.click();
-                       }}
-                       className="w-full px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-primary-light hover:text-primary flex items-center gap-2.5 transition-colors"
-                     >
-                       <Upload size={15} className="text-primary" />
-                       Upload from Device
-                     </button>
-                     {avatarSrc && (
-                       <button
-                         type="button"
-                         onClick={handleRemovePhoto}
-                         className="w-full px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-2.5 transition-colors border-t border-slate-100"
-                       >
-                         <Trash2 size={15} />
-                         Remove Photo
-                       </button>
-                     )}
-                   </div>
-                 )}
-               </div>
+                {showPhotoOptions && (
+                  <div className="absolute top-full mt-2 left-0 w-48 bg-white border border-slate-200 rounded-xl shadow-lg z-20 py-1 overflow-hidden text-left">
+                    <button
+                      type="button"
+                      onClick={handleOpenWebcam}
+                      className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-primary flex items-center gap-2 transition-colors"
+                    >
+                      <Video size={14} className="text-primary" />
+                      Take Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPhotoOptions(false);
+                        fileInputRef.current?.click();
+                      }}
+                      className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-primary flex items-center gap-2 transition-colors"
+                    >
+                      <Upload size={14} className="text-primary" />
+                      Upload Image
+                    </button>
+                    {avatarSrc && (
+                      <button
+                        type="button"
+                        onClick={handleRemovePhoto}
+                        className="w-full px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors border-t border-slate-100"
+                      >
+                        <Trash2 size={14} />
+                        Remove Photo
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Name, Email, Bio, Edit Button */}
+              <div className="flex-1 min-w-0 text-center sm:text-left">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                      <h1 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
+                        {user.full_name}
+                      </h1>
+                      {u.is_pro && (
+                        <span title="Verified Pro Account" className="inline-flex items-center text-[#1DA1F2]" aria-label="Verified Pro">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                          </svg>
+                        </span>
+                      )}
+                      {u.is_mentor && !u.is_pro && (
+                        <span title="Verified Mentor" className="inline-flex items-center text-primary" aria-label="Verified Mentor">
+                          <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                          </svg>
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-slate-500 text-xs mt-0.5">{user.email}</p>
+                  </div>
+
+                  <Link
+                    href="/profile/edit"
+                    className="inline-flex items-center justify-center gap-1.5 bg-primary text-white px-4 py-2 rounded-xl text-xs font-semibold hover:bg-primary/90 transition-colors shrink-0"
+                  >
+                    <Edit3 size={14} />
+                    Edit Profile
+                  </Link>
+                </div>
+
+                <p className="text-slate-600 text-sm mt-3 leading-relaxed">
+                  {u.bio || "Passionate scholar looking for global education opportunities and mentorship."}
+                </p>
+
+                {/* Social Links */}
+                <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-4">
+                  {[
+                    { name: 'LinkedIn', icon: LinkIcon, href: u.linkedin_url },
+                    { name: 'GitHub', icon: LinkIcon, href: u.github_url },
+                    { name: 'Facebook', icon: LinkIcon, href: u.facebook_url },
+                    { name: 'Scholar', icon: GraduationCap, href: u.google_scholar_url },
+                  ].map((social) =>
+                    social.href ? (
+                      <a
+                        key={social.name}
+                        href={social.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-medium text-slate-700 hover:border-primary hover:text-primary transition-colors"
+                      >
+                        <social.icon size={13} />
+                        {social.name}
+                      </a>
+                    ) : (
+                      <span
+                        key={social.name}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-100 text-xs font-medium text-slate-300 cursor-not-allowed"
+                      >
+                        <social.icon size={13} />
+                        {social.name}
+                      </span>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Activity Overview */}
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              { label: 'Saved Scholarships', val: stats.saved, icon: Bookmark, iconBg: 'bg-blue-50 text-blue-600', href: '/scholarships?filter=saved' },
+              { label: 'Applications', val: stats.applied, icon: Send, iconBg: 'bg-emerald-50 text-emerald-600', href: '/profile/applications' },
+              { label: 'Documents', val: stats.documents, icon: FileText, iconBg: 'bg-amber-50 text-amber-600', href: '/profile/documents' },
+            ].map((stat, i) => (
+              <Link
+                key={i}
+                href={stat.href}
+                className="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3.5 hover:border-primary/40 transition-colors"
+              >
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${stat.iconBg}`}>
+                  <stat.icon size={20} />
+                </div>
+                <div>
+                  <p className="text-xl font-bold text-slate-900 leading-none">{stat.val}</p>
+                  <p className="text-xs text-slate-500 mt-1">{stat.label}</p>
+                </div>
+              </Link>
+            ))}
+          </section>
+
+          {/* Personal Information */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+            <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Personal Information</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                <MapPin size={17} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">Location</p>
+                  <p className="text-sm font-semibold text-slate-800 truncate">{u.current_location || 'Not set'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                <Phone size={17} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">Phone</p>
+                  <p className="text-sm font-semibold text-slate-800 truncate">{u.phone_number || 'Not set'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                <Mail size={17} className="text-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">Email</p>
+                  <p className="text-sm font-semibold text-slate-800 truncate">{user.email}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Academic Profile */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Academic Profile</h2>
+              <Link href="/profile/edit" className="text-primary text-xs font-semibold hover:underline">Manage</Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex items-center gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-100">
+                <div className="w-9 h-9 bg-white border border-slate-200 rounded-lg flex items-center justify-center shrink-0">
+                  <GraduationCap className="text-primary" size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">University</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{u.university || 'Not Specified'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-100">
+                <div className="w-9 h-9 bg-white border border-slate-200 rounded-lg flex items-center justify-center shrink-0">
+                  <BookOpen className="text-primary" size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">Degree Level</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{u.current_level || 'Not Specified'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-100">
+                <div className="w-9 h-9 bg-white border border-slate-200 rounded-lg flex items-center justify-center shrink-0">
+                  <FileText className="text-primary" size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">Department / Major</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{u.department || u.major_course || 'Not Specified'}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-100">
+                <div className="w-9 h-9 bg-white border border-slate-200 rounded-lg flex items-center justify-center shrink-0">
+                  <Award className="text-primary" size={18} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-400">CGPA</p>
+                  <p className="text-sm font-semibold text-slate-900">{u.cgpa || 'Not Specified'}</p>
+                </div>
+              </div>
             </div>
 
-            <div className="flex-1 text-center md:text-left space-y-4">
-               <div className="space-y-1">
-                  <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
-                     <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h1 className="text-3xl sm:text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight">{user.full_name}</h1>
-                          {(user as any).is_pro && (
-                            <span title="Verified Pro Account" className="inline-flex items-center text-[#1DA1F2] select-none" aria-label="Verified Pro">
-                              <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
-                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                              </svg>
-                            </span>
-                          )}
-                          {(user as any).is_mentor && !(user as any).is_pro && (
-                            <span title="Verified Mentor" className="inline-flex items-center text-primary select-none" aria-label="Verified Mentor">
-                              <svg viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
-                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                              </svg>
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-slate-500 font-medium text-sm tracking-widest mt-1">{user.email}</p>
-                     </div>
-                     <Link
-                       href="/profile/edit"
-                       className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-md hover:bg-primary/90 transition-all shrink-0"
-                     >
-                        <Edit3 size={16} />
-                        <span>Edit Profile</span>
-                     </Link>
-                  </div>
-                  <p className="text-slate-500 text-base mt-4 max-w-2xl leading-relaxed font-medium">{u.bio || "Passionate scholar looking for global education opportunities and mentorship."}</p>
-               </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-5 pt-5 border-t border-slate-100">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-500">Skills &amp; Expertise</h3>
+                {renderTags(u.skills)}
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold text-slate-500">Research Interests</h3>
+                {renderTags(u.research_interests)}
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Social Media Links */}
-          <div className="flex flex-wrap justify-center md:justify-start gap-4 mb-10 pb-10 border-b border-slate-100">
-             {[
-               { name: 'LinkedIn', icon: LinkIcon, href: u.linkedin_url, color: '#0077b5' },
-               { name: 'GitHub', icon: LinkIcon, href: u.github_url, color: '#333' },
-               { name: 'Facebook', icon: LinkIcon, href: u.facebook_url, color: '#1877f2' },
-               { name: 'Scholar', icon: GraduationCap, href: u.google_scholar_url, color: '#4285F4' },
-             ].map((social) => (
-               <a
-                 key={social.name}
-                 href={social.href || '#'}
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 className={`flex items-center gap-2 px-4 py-2 rounded-full border border-slate-200 text-xs font-bold transition-all ${
-                   social.href ? 'hover:border-primary hover:text-primary shadow-sm' : 'opacity-40 cursor-not-allowed'
-                 }`}
-               >
-                  <social.icon size={14} />
-                  {social.name}
-               </a>
-             ))}
-          </div>
-
-          <div className="space-y-16">
-               <section>
-                  <h3 className="text-xs font-medium text-slate-400 uppercase tracking-[0.2em] mb-8">Personal Information</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 bg-slate-50/30 p-8 rounded-lg border border-slate-100 mb-12">
-                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm text-slate-400 border border-slate-100">
-                           <MapPin size={20} />
-                        </div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-0.5">Location</p>
-                           <p className="text-sm font-bold text-slate-700">{u.current_location || 'Not set'}</p>
-                        </div>
-                     </div>
-                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm text-slate-400 border border-slate-100">
-                           <Phone size={20} />
-                        </div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-0.5">Phone</p>
-                           <p className="text-sm font-bold text-slate-700">{u.phone_number || 'Not set'}</p>
-                        </div>
-                     </div>
-                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm text-slate-400 border border-slate-100">
-                           <Mail size={20} />
-                        </div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-0.5">Email</p>
-                           <p className="text-sm font-bold text-slate-700 truncate max-w-[150px]">{user.email}</p>
-                        </div>
-                     </div>
-                  </div>
-               </section>
-
-               <section>
-                  <h3 className="text-xs font-medium text-slate-400 uppercase tracking-[0.2em] mb-8">Activity Overview</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                     {[
-                       { label: 'Saved', val: stats.saved, icon: Bookmark, color: 'text-blue-600 bg-blue-50 border-blue-100', href: '/scholarships?filter=saved' },
-                       { label: 'Applied', val: stats.applied, icon: Send, color: 'text-emerald-600 bg-emerald-50 border-emerald-100', href: '/profile/applications' },
-                       { label: 'Docs', val: stats.documents, icon: FileText, color: 'text-amber-600 bg-amber-50 border-amber-100', href: '/profile/documents' },
-                     ].map((stat, i) => (
-                       <Link key={i} href={stat.href} className={`border border-black/5 rounded-lg p-6 flex items-center gap-5 hover:border-primary transition-all group bg-white shadow-sm ${stat.color}`}>
-                          <div className={`w-12 h-12 rounded-lg flex items-center justify-center bg-white shadow-sm shrink-0`}>
-                             <stat.icon size={24} />
-                          </div>
-                          <div>
-                             <p className="text-2xl font-bold text-slate-900 leading-none">{stat.val}</p>
-                             <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mt-1.5">{stat.label}</p>
-                          </div>
-                       </Link>
-                     ))}
-                  </div>
-               </section>
-
-               <section>
-                  <div className="flex justify-between items-center mb-8">
-                     <h3 className="text-xs font-medium text-slate-400 uppercase tracking-[0.2em]">Academic Profile</h3>
-                     <Link href="/profile/edit" className="text-primary text-[10px] font-bold uppercase tracking-[0.2em] hover:underline">Manage</Link>
-                  </div>
-                  <div className="border border-black/5 rounded-lg p-10 grid grid-cols-1 sm:grid-cols-2 gap-12 bg-gray-50/30">
-                     <div className="flex items-start gap-5">
-                        <div className="w-12 h-12 bg-white border border-slate-100 rounded-lg flex items-center justify-center shrink-0 shadow-sm"><GraduationCap className="text-primary" size={24} /></div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-1">University</p>
-                           <p className="text-base font-bold text-slate-900">{u.university || 'Not Specified'}</p>
-                        </div>
-                     </div>
-                     <div className="flex items-start gap-5">
-                        <div className="w-12 h-12 bg-white border border-slate-100 rounded-lg flex items-center justify-center shrink-0 shadow-sm"><MapPin className="text-primary" size={24} /></div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-1">Location</p>
-                           <p className="text-base font-bold text-slate-900">{u.current_location || 'Not Specified'}</p>
-                        </div>
-                     </div>
-                     <div className="flex items-start gap-5">
-                        <div className="w-12 h-12 bg-white border border-slate-100 rounded-lg flex items-center justify-center shrink-0 shadow-sm"><BookOpen className="text-primary" size={24} /></div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-1">Degree Level</p>
-                           <p className="text-base font-bold text-slate-900">{u.current_level || 'Not Specified'}</p>
-                        </div>
-                     </div>
-                     <div className="flex items-start gap-5">
-                        <div className="w-12 h-12 bg-white border border-slate-100 rounded-lg flex items-center justify-center shrink-0 shadow-sm"><Award className="text-primary" size={24} /></div>
-                        <div>
-                           <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest mb-1">CGPA</p>
-                           <p className="text-base font-bold text-slate-900">{u.cgpa || 'Not Specified'}</p>
-                        </div>
-                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-12 mt-12 pt-12 border-t border-slate-100">
-                     <div>
-                        <h4 className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.2em] mb-6">Skills & Expertise</h4>
-                        {renderTags(u.skills)}
-                     </div>
-                     <div>
-                        <h4 className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.2em] mb-6">Research Interests</h4>
-                        {renderTags(u.research_interests)}
-                     </div>
-                  </div>
-               </section>
-
-               <section>
-                  <h3 className="text-xs font-medium text-slate-400 uppercase tracking-[0.2em] mb-8">Test Scores</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-                     {[
-                       { label: 'IELTS', score: u.ielts_score },
-                       { label: 'GRE', score: u.gre_score },
-                       { label: 'SAT/Other', score: u.sat_score || '--' }
-                     ].map((test, i) => (
-                       <div key={i} className="p-8 border border-black/5 rounded-lg bg-white text-center shadow-sm">
-                          <p className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.2em] mb-2">{test.label}</p>
-                          <p className="text-xl sm:text-3xl font-bold text-primary underline decoration-primary/10 decoration-4 underline-offset-8">{test.score || '--'}</p>
-                       </div>
-                     ))}
-                  </div>
-               </section>
-          </div>
+          {/* Test Scores */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+            <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Test Scores</h2>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { label: 'IELTS', score: u.ielts_score },
+                { label: 'GRE', score: u.gre_score },
+                { label: 'SAT / Other', score: u.sat_score }
+              ].map((test, i) => (
+                <div key={i} className="p-4 border border-slate-200 rounded-xl bg-slate-50 text-center">
+                  <p className="text-[11px] font-semibold text-slate-400 uppercase mb-1">{test.label}</p>
+                  <p className="text-xl sm:text-2xl font-bold text-primary">{test.score || '--'}</p>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       </main>
 
       {/* Live Web Camera Capture Modal */}
       {showWebcamModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden animate-scaleUp">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Camera className="text-primary" size={20} />
-                <h3 className="font-bold text-sm text-slate-900">Take Profile Photo</h3>
+                <Camera className="text-primary" size={18} />
+                <h3 className="font-semibold text-sm text-slate-900">Take Profile Photo</h3>
               </div>
               <button
                 type="button"
@@ -660,8 +641,8 @@ export default function ProfilePage() {
                 <X size={18} />
               </button>
             </div>
-            <div className="p-6 flex flex-col items-center">
-              <div className="w-72 h-72 rounded-full overflow-hidden border-4 border-primary/20 shadow-inner bg-black flex items-center justify-center relative">
+            <div className="p-5 flex flex-col items-center">
+              <div className="w-64 h-64 rounded-full overflow-hidden border-4 border-primary/20 bg-black flex items-center justify-center">
                 <video
                   ref={videoRef}
                   autoPlay
@@ -671,23 +652,23 @@ export default function ProfilePage() {
                 />
               </div>
               <p className="text-xs text-slate-500 mt-4 text-center">
-                Center your face and click Capture when you are ready.
+                Center your face and click Capture when ready.
               </p>
-              <div className="flex gap-3 mt-6 w-full">
+              <div className="flex gap-3 mt-5 w-full">
                 <button
                   type="button"
                   onClick={handleCloseWebcam}
-                  className="flex-1 py-2.5 px-4 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
+                  className="flex-1 py-2.5 px-4 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleCaptureWebcam}
-                  className="flex-1 py-2.5 px-4 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-xl shadow-md shadow-primary/20 flex items-center justify-center gap-2 transition-all"
+                  className="flex-1 py-2.5 px-4 text-xs font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Camera size={16} />
-                  Capture & Save
+                  <Camera size={15} />
+                  Capture &amp; Save
                 </button>
               </div>
             </div>
@@ -695,8 +676,8 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <footer className="py-12 border-t border-slate-100 text-center">
-         <p className="text-[10px] font-medium text-slate-400 uppercase tracking-[0.3em]">ScholarshipConnectBD Profile v2.5</p>
+      <footer className="py-8 border-t border-slate-200 text-center mt-8">
+        <p className="text-xs text-slate-400">© 2026 ScholarshipConnectBD</p>
       </footer>
     </div>
   );
