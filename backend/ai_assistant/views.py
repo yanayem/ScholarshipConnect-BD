@@ -156,9 +156,18 @@ class AICheckEligibilityView(APIView):
         try:
             scholarship = Scholarship.objects.get(id=scholarship_id)
             scholarship_data = {
-                'eligibility': scholarship.eligibility
+                'title': scholarship.title,
+                'field': scholarship.field,
+                'level': scholarship.level,
+                'min_ielts': getattr(scholarship, 'min_ielts', None),
+                'eligibility': scholarship.eligibility,
             }
-            result = AIService.check_eligibility(profile, scholarship_data)
+            overrides = {
+                'ielts_score': request.data.get('ielts_score'),
+                'academic_level': request.data.get('academic_level'),
+                'major_course': request.data.get('major_course'),
+            }
+            result = AIService.check_eligibility(profile, scholarship_data, overrides=overrides)
             return Response({'analysis': result, 'usage': profile.ai_usage_count})
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
