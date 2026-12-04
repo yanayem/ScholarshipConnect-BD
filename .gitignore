@@ -113,3 +113,7 @@ index.html
 mobile/scripts/reset-project.js
 mobile/scripts/update_colors.js
 mobile/node_modules_old/
+
+# Lab & Test files
+LAB_EXPERIMENT_*.md
+backend/*/tests.py

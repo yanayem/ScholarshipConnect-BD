@@ -608,11 +608,14 @@ export const apiService = {
     });
   },
 
-  async aiCheckEligibility(scholarshipId: number) {
+  async aiCheckEligibility(
+    scholarshipId: number,
+    criteria?: { ielts_score?: string; academic_level?: string; major_course?: string }
+  ) {
     return await safeFetch(`${API_URL}/ai/check-eligibility/`, {
       method: 'POST',
       headers: await getHeaders(true),
-      body: JSON.stringify({ scholarship_id: scholarshipId }),
+      body: JSON.stringify({ scholarship_id: scholarshipId, ...criteria }),
     });
   },
 
