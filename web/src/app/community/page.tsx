@@ -14,15 +14,40 @@ import {
 
 const CATEGORIES = ['All', 'Open Problems', 'Scholarships', 'SOP/CV', 'Visa', 'Test Prep', 'Life Abroad'];
 
+const DISCUSSIONS_CACHE_KEY = 'scbd_community_discussions_v1';
+const MENTORS_CACHE_KEY = 'scbd_community_mentors_v1';
+
 export default function CommunityPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'feed' | 'mentors'>('feed');
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [discussions, setDiscussions] = useState<any[]>([]);
-  const [mentors, setMentors] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [discussions, setDiscussions] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(DISCUSSIONS_CACHE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [mentors, setMentors] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(MENTORS_CACHE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [fetchDone, setFetchDone] = useState(false);
 
   // Modals state
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -68,7 +93,6 @@ export default function CommunityPage() {
   };
 
   const loadData = async () => {
-    setLoading(true);
     try {
       const [mentorsRes, discussionsRes] = await Promise.all([
         apiService.getMentors(),
@@ -76,15 +100,19 @@ export default function CommunityPage() {
       ]);
 
       if (mentorsRes.ok) {
-        setMentors(Array.isArray(mentorsRes.data) ? mentorsRes.data : []);
+        const nextMentors = Array.isArray(mentorsRes.data) ? mentorsRes.data : [];
+        setMentors(nextMentors);
+        try { localStorage.setItem(MENTORS_CACHE_KEY, JSON.stringify(nextMentors)); } catch {}
       }
       if (discussionsRes.ok) {
-        setDiscussions(Array.isArray(discussionsRes.data) ? discussionsRes.data : []);
+        const nextDiscussions = Array.isArray(discussionsRes.data) ? discussionsRes.data : [];
+        setDiscussions(nextDiscussions);
+        try { localStorage.setItem(DISCUSSIONS_CACHE_KEY, JSON.stringify(nextDiscussions)); } catch {}
       }
     } catch (e) {
       console.error("Failed to load community data", e);
     } finally {
-      setLoading(false);
+      setFetchDone(true);
     }
   };
 
@@ -568,13 +596,7 @@ export default function CommunityPage() {
               </div>
 
               {/* 4. Discussions Feed List */}
-              {loading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map(i => (
-                    <div key={i} className="h-44 bg-white border border-slate-200 rounded-2xl animate-pulse p-6"></div>
-                  ))}
-                </div>
-              ) : filteredDiscussions.length === 0 ? (
+              {filteredDiscussions.length === 0 && fetchDone ? (
                 <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
                   <MessageSquare size={48} className="mx-auto text-slate-300 mb-3" />
                   <h3 className="font-bold text-slate-800 text-base">No discussions found</h3>
