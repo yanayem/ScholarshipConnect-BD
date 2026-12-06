@@ -418,16 +418,7 @@ export default function SupportBotPage() {
                 </form>
 
                 <div className="mt-4 flex justify-between items-center px-2">
-                   <div className="flex items-center gap-4">
-                      <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-                         <Info size={12} />
-                         End-to-End Encrypted
-                      </p>
-                      <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-                         <Sparkles size={12} className="text-amber-500" />
-                         Premium NLP
-                      </p>
-                   </div>
+                   <div />
                    <p className="text-[9px] font-black text-primary uppercase tracking-widest">
                       v2.4.0-Live
                    </p>
