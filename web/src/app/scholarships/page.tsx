@@ -91,9 +91,37 @@ function ScholarshipListContent() {
     return 'Other';
   };
 
+  const extractIelts = (item: any): number | null => {
+    if (item?.min_ielts !== undefined && item?.min_ielts !== null && item?.min_ielts !== '') {
+      const n = parseFloat(String(item.min_ielts));
+      if (!Number.isNaN(n)) return n;
+    }
+    const text = `${item?.eligibility || ''} ${item?.description || ''} ${item?.title || ''}`;
+    const match = text.match(/ielts[^\d]{0,15}(\d(?:\.\d)?)/i);
+    if (match) {
+      const n = parseFloat(match[1]);
+      if (!Number.isNaN(n) && n >= 0 && n <= 9) return n;
+    }
+    return null;
+  };
+
   const scholarships = useMemo(() => {
+    const userIelts = appliedMinIelts ? parseFloat(appliedMinIelts) : null;
+    const isIeltsInvalid =
+      Boolean(appliedMinIelts.trim()) &&
+      (userIelts === null || Number.isNaN(userIelts) || userIelts < 0 || userIelts > 9);
+    if (isIeltsInvalid) return [];
+
+    const userCgpa = appliedMinCgpa ? parseFloat(appliedMinCgpa) : null;
+    const isCgpaInvalid =
+      Boolean(appliedMinCgpa.trim()) &&
+      (userCgpa === null || Number.isNaN(userCgpa) || userCgpa < 0 || userCgpa > 4);
+    if (isCgpaInvalid) return [];
+
     const seen = new Set<string>();
     const combined: any[] = [];
+    const hasValidIelts = userIelts !== null && !Number.isNaN(userIelts) && userIelts >= 0 && userIelts <= 9;
+
     for (const s of backendScholarships) {
       const key = (s.title || '').toLowerCase().trim();
       if (key && !seen.has(key)) { seen.add(key); combined.push(s); }
@@ -113,25 +141,60 @@ function ScholarshipListContent() {
         const catText = `${s.category || ''} ${s.level || ''} ${s.title || ''}`.toLowerCase();
         if (!catText.includes(activeCategory.toLowerCase().replace('.', ''))) continue;
       }
+      if (hasValidIelts && userIelts !== null) {
+        const reqIelts = extractIelts(s);
+        if (reqIelts !== null && reqIelts > userIelts) continue;
+      }
       seen.add(key);
       combined.push(s);
     }
-    if (fundingFilter === 'All') return combined;
-    return combined.filter((s) => detectFundingType(s) === fundingFilter);
-  }, [backendScholarships, liveScholarships, fundingFilter, appliedSearch, selectedCountry, activeCategory]);
 
-  const filterError = error ? (
+    const result = fundingFilter === 'All' ? combined : combined.filter((s) => detectFundingType(s) === fundingFilter);
+    if (hasValidIelts) {
+      return [...result].sort((a, b) => {
+        const aReq = extractIelts(a);
+        const bReq = extractIelts(b);
+        if (aReq !== null && bReq === null) return -1;
+        if (aReq === null && bReq !== null) return 1;
+        if (aReq !== null && bReq !== null) return bReq - aReq;
+        return 0;
+      });
+    }
+    return result;
+  }, [backendScholarships, liveScholarships, fundingFilter, appliedSearch, selectedCountry, activeCategory, appliedMinIelts, appliedMinCgpa]);
+
+  const localFilterError = useMemo(() => {
+    if (appliedMinIelts.trim()) {
+      const n = parseFloat(appliedMinIelts);
+      if (Number.isNaN(n) || n < 0 || n > 9) return 'IELTS score must be between 0.0 and 9.0.';
+    }
+    if (appliedMinCgpa.trim()) {
+      const n = parseFloat(appliedMinCgpa);
+      if (Number.isNaN(n) || n < 0 || n > 4) return 'Min CGPA must be a valid number between 0.00 and 4.00.';
+    }
+    return '';
+  }, [appliedMinIelts, appliedMinCgpa]);
+
+  const filterError = localFilterError || (error ? (
     error.status === 400 && error.data?.min_cgpa
       ? 'Min CGPA must be a valid number between 0.00 and 4.00.'
       : error.status === 400 && error.data?.min_ielts
       ? 'IELTS score must be between 0.0 and 9.0.'
       : (error.message || 'Failed to load scholarships.')
-  ) : '';
+  ) : '');
 
   useEffect(() => {
     if (countryParam) setSelectedCountry(countryParam);
     if (searchParam) { setSearch(searchParam); setAppliedSearch(searchParam); }
   }, [countryParam, searchParam]);
+
+  // Auto-apply IELTS filter with a short debounce so typing works immediately
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedMinIelts(minIelts.trim());
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [minIelts]);
 
   const handleCategoryChange = (cat: string) => setActiveCategory(cat);
   const handleClearCountry = () => setSelectedCountry('');
