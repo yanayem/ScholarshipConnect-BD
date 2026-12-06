@@ -48,20 +48,44 @@ const normalizeStatus = (rawStatus: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
+const CACHE_KEY = 'scbd_my_applications_v1';
+
 export default function ApplicationsPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('All');
-  const [applications, setApplications] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [applications, setApplications] = useState<any[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(CACHE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  });
+  const [fetchDone, setFetchDone] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) router.push('/login');
-  }, [user, authLoading]);
+  }, [user, authLoading, router]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(CACHE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0 && applications.length === 0) {
+            setApplications(parsed);
+          }
+        }
+      } catch {}
+    }
+
     const loadData = async () => {
-      setLoading(true);
       try {
         const [savedRes, appRes] = await Promise.all([
           apiService.getSavedScholarships(),
@@ -80,7 +104,7 @@ export default function ApplicationsPage() {
             deadline: item.scholarship_deadline || item.scholarship_details?.deadline || 'N/A',
             status: normalizeStatus(item.status),
             type: item.application_type || 'Self',
-            created_at: item.created_at || null,
+            created_at: item.updated_at || item.created_at || null,
             is_application: true
           })));
         }
@@ -101,11 +125,8 @@ export default function ApplicationsPage() {
           })));
         }
 
-        // Group by scholarship to prioritize actual application statuses (Applied, Processing, Under Review, etc.)
-        // while ensuring Saved scholarships without an application explicitly show "Saved" status.
         const scholarshipMap = new Map();
 
-        // 1. First process all actual applications (Applied, Processing, Under Review, Accepted, Rejected, etc.)
         data.filter(item => item.is_application).forEach(item => {
           const key = String(item.scholarship_id || item.title).toLowerCase().trim();
           if (key && key !== 'n/a') {
@@ -115,7 +136,6 @@ export default function ApplicationsPage() {
           }
         });
 
-        // 2. Then add saved bookmarks ONLY if the user has not submitted an application for it yet
         data.filter(item => !item.is_application).forEach(item => {
           const key = String(item.scholarship_id || item.title).toLowerCase().trim();
           if (key && key !== 'n/a') {
@@ -127,17 +147,20 @@ export default function ApplicationsPage() {
           }
         });
 
-                const sortedList = Array.from(scholarshipMap.values()).sort((a: any, b: any) => {
+        const sortedList = Array.from(scholarshipMap.values()).sort((a: any, b: any) => {
           const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
           const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-          return timeB - timeA; // Newest first
+          return timeB - timeA;
         });
 
         setApplications(sortedList);
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(sortedList));
+        } catch {}
       } catch (error) {
         console.error('Failed to load applications', error);
       } finally {
-        setLoading(false);
+        setFetchDone(true);
       }
     };
     if (user) loadData();
@@ -147,15 +170,7 @@ export default function ApplicationsPage() {
     ? applications
     : applications.filter(a => (a.status || '').toLowerCase() === activeTab.toLowerCase());
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
-
-  if (!user) return null;
+  if (!authLoading && !user) return null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -188,13 +203,7 @@ export default function ApplicationsPage() {
             })}
           </div>
 
-          {loading ? (
-            <div className="space-y-6">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-40 border border-slate-100 rounded-lg animate-pulse bg-slate-50/30"></div>
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
+          {filtered.length === 0 && fetchDone ? (
             <div className="text-center py-24 border border-slate-200 border-dashed rounded-lg bg-slate-50/20">
                <div className="w-20 h-20 bg-white border border-slate-100 rounded-lg flex items-center justify-center mx-auto mb-6 shadow-sm">
                   <Bookmark className="text-slate-300" size={32} />
