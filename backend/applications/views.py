@@ -101,6 +101,9 @@ class ScholarshipApplicationListCreateView(generics.ListCreateAPIView):
         if existing_app:
             new_status = request.data.get('status', 'Applied')
             if existing_app.status == 'Saved' or new_status != 'Saved':
+                if existing_app.status == 'Saved':
+                    from django.utils import timezone
+                    existing_app.created_at = timezone.now()
                 existing_app.status = new_status if new_status != 'Saved' else 'Applied'
                 if 'application_type' in request.data:
                     existing_app.application_type = request.data['application_type']
