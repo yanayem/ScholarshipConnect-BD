@@ -14,6 +14,7 @@ class MentorReviewSerializer(serializers.ModelSerializer):
         fields = ['id', 'mentor', 'user', 'user_name', 'user_avatar', 'rating', 'comment', 'created_at']
         read_only_fields = ['user', 'created_at']
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_user_avatar(self, obj):
         try: return obj.user.profile.avatar_url
         except: return ""
@@ -41,6 +42,8 @@ class MentorReviewSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 class PollOptionSerializer(serializers.ModelSerializer):
+    votes_count = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = PollOption
         fields = ['id', 'text', 'votes_count']
@@ -60,18 +63,21 @@ class DiscussionCommentSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['user']
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_author(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
             return obj.user == request.user
         return False
 
+    @extend_schema_field(serializers.CharField())
     def get_author_full_name(self, obj):
         try:
             return obj.user.profile.full_name or obj.user.username
         except:
             return obj.user.username
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_author_avatar_url(self, obj):
         try:
             return obj.user.profile.avatar_url
@@ -107,29 +113,34 @@ class DiscussionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['author']
 
+    @extend_schema_field(serializers.CharField())
     def get_author_full_name(self, obj):
         try:
             return obj.author.profile.full_name or obj.author.username
         except:
             return obj.author.username
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_author_avatar_url(self, obj):
         try:
             return obj.author.profile.avatar_url
         except:
             return ""
 
+    @extend_schema_field(serializers.CharField())
     def get_author_role(self, obj):
         if obj.author.is_staff:
             return "Staff"
         return "Student"
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_liked(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
             return obj.likes.filter(id=request.user.id).exists()
         return False
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_user_voted_option_id(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
@@ -201,18 +212,21 @@ class StorySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['user']
 
+    @extend_schema_field(serializers.CharField())
     def get_author_full_name(self, obj):
         try:
             return obj.user.profile.full_name or obj.user.username
         except:
             return obj.user.username
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_author_avatar_url(self, obj):
         try:
             return obj.user.profile.avatar_url
         except:
             return ""
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_user_reaction(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
@@ -268,10 +282,12 @@ class MentorConnectionSerializer(serializers.ModelSerializer):
         fields = ['id', 'sender', 'receiver', 'status', 'sender_name', 'receiver_name', 'sender_avatar', 'receiver_avatar', 'created_at']
         read_only_fields = ['sender', 'status', 'created_at']
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_sender_avatar(self, obj):
         try: return obj.sender.profile.avatar_url
         except: return ""
 
+    @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_receiver_avatar(self, obj):
         try: return obj.receiver.profile.avatar_url
         except: return ""
@@ -293,6 +309,7 @@ class ChatMessageSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'sender', 'receiver', 'is_read', 'created_at']
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_id(self, obj):
         # Access MongoDB's internal ID safely
         if hasattr(obj, '_id') and obj._id:
@@ -301,6 +318,7 @@ class ChatMessageSerializer(serializers.ModelSerializer):
             return str(obj.pk)
         return None
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_me(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:

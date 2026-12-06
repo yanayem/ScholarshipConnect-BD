@@ -1,10 +1,11 @@
 import requests
 import os
 import re
-from rest_framework import viewsets, permissions, status, filters
+from rest_framework import viewsets, permissions, status, filters, serializers
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.throttling import UserRateThrottle
+from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer, OpenApiParameter
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -48,6 +49,14 @@ class IsAdminOrOwner(permissions.BasePermission):
             request.user.is_staff or obj.submitted_by == request.user
         )
 
+@extend_schema_view(
+    list=extend_schema(summary="List Scholarships", tags=["Scholarships"]),
+    retrieve=extend_schema(summary="Retrieve Scholarship Details", tags=["Scholarships"]),
+    create=extend_schema(summary="Submit New Scholarship", tags=["Scholarships"]),
+    update=extend_schema(summary="Update Scholarship", tags=["Scholarships"]),
+    partial_update=extend_schema(summary="Partially Update Scholarship", tags=["Scholarships"]),
+    destroy=extend_schema(summary="Delete Scholarship", tags=["Scholarships"]),
+)
 @method_decorator(csrf_exempt, name='dispatch')
 class ScholarshipViewSet(viewsets.ModelViewSet):
     queryset = Scholarship.objects.all()

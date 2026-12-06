@@ -1,5 +1,6 @@
 from rest_framework import generics, permissions, status, response, serializers
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiParameter
 from django.db.models import Q
 from .models import Discussion, DiscussionComment, PollOption, PollVote, Story, StoryReaction, MentorshipSession, Report, MentorConnection, ChatMessage, MentorReview
 from .serializers import (
@@ -93,6 +94,11 @@ class DiscussionRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView)
         else:
             raise PermissionDenied("You are not the author of this post.")
 
+@extend_schema(
+    summary="Like / Unlike Discussion",
+    request=None,
+    responses={200: inline_serializer('DiscussionLikeResponse', fields={'status': serializers.CharField()})}
+)
 class DiscussionLikeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -115,6 +121,11 @@ class DiscussionLikeView(APIView):
         except Discussion.DoesNotExist:
             return response.Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
 
+@extend_schema(
+    summary="Vote on Discussion Poll",
+    request=inline_serializer('DiscussionVoteRequest', fields={'option_id': serializers.IntegerField()}),
+    responses={200: inline_serializer('DiscussionVoteResponse', fields={'status': serializers.CharField()})}
+)
 class DiscussionVoteView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -184,6 +195,11 @@ class StoryRetrieveView(generics.RetrieveAPIView):
     serializer_class = StorySerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
+@extend_schema(
+    summary="React to Story",
+    request=inline_serializer('StoryReactionRequest', fields={'reaction_type': serializers.CharField()}),
+    responses={200: inline_serializer('StoryReactionResponse', fields={'status': serializers.CharField()})}
+)
 class StoryReactionView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -335,6 +351,11 @@ class MentorConnectionView(generics.ListCreateAPIView):
             message=f"{self.request.user.profile.full_name or self.request.user.username} wants to connect with you."
         )
 
+@extend_schema(
+    summary="Accept or Reject Mentor Connection",
+    request=inline_serializer('MentorConnectionActionRequest', fields={'action': serializers.CharField()}),
+    responses={200: inline_serializer('MentorConnectionActionResponse', fields={'status': serializers.CharField()})}
+)
 class MentorConnectionActionView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -358,6 +379,10 @@ class MentorConnectionActionView(APIView):
         except MentorConnection.DoesNotExist:
             return response.Response({"error": "Request not found"}, status=404)
 
+@extend_schema(
+    operation_id="api_community_chat_messages",
+    summary="List or Send Chat Messages"
+)
 class ChatMessageView(generics.ListCreateAPIView):
     serializer_class = ChatMessageSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -414,6 +439,10 @@ class ChatMessageView(generics.ListCreateAPIView):
             print(f"[CHAT ERROR] Failed to create message: {str(e)}")
             raise serializers.ValidationError({"error": str(e)})
 
+@extend_schema(
+    operation_id="api_community_chat_history",
+    summary="List Chat History with User"
+)
 class ChatHistoryView(generics.ListAPIView):
     serializer_class = ChatMessageSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -467,6 +496,23 @@ class ChatHistoryView(generics.ListAPIView):
         serializer = self.get_serializer(queryset, many=True)
         return response.Response(serializer.data)
 
+@extend_schema(
+    summary="List User Conversations",
+    parameters=[
+        OpenApiParameter(name='type', type=str, description='Filter type (e.g. support)')
+    ],
+    responses={200: inline_serializer('ConversationItem', fields={
+        'user_id': serializers.IntegerField(),
+        'username': serializers.CharField(),
+        'full_name': serializers.CharField(),
+        'avatar_url': serializers.CharField(allow_blank=True),
+        'last_message': serializers.CharField(),
+        'last_message_time': serializers.DateTimeField(),
+        'is_read': serializers.BooleanField(),
+        'unread_count': serializers.IntegerField(),
+        'is_staff': serializers.BooleanField()
+    }, many=True)}
+)
 class ConversationListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -565,6 +611,11 @@ class ChatMessageDetailView(generics.RetrieveUpdateDestroyAPIView):
         else:
             raise PermissionDenied("You cannot delete this message.")
 
+@extend_schema(
+    summary="React to Chat Message",
+    request=inline_serializer('ChatMessageReactRequest', fields={'reaction': serializers.CharField()}),
+    responses={200: inline_serializer('ChatMessageReactResponse', fields={'status': serializers.CharField()})}
+)
 class ChatMessageReactView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

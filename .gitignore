@@ -116,4 +116,7 @@ mobile/node_modules_old/
 
 # Lab & Test files
 LAB_EXPERIMENT_*.md
+LAB_*.md
+lab_*.md
+*EXPERIMENT*.md
 backend/*/tests.py

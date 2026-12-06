@@ -116,6 +116,7 @@ export default function UniversitiesPage() {
 
       url += params.join('&');
       const response = await fetch(url);
+      if (!response.ok) return;
       const data = await response.json();
       const incoming: University[] = Array.isArray(data) ? data : [];
 
