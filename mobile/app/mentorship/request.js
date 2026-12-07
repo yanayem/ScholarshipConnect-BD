@@ -201,7 +201,7 @@ export default function RequestMentorshipScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   header: {
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 10 : 50,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 12 : 54,
     paddingHorizontal: 20,
     paddingBottom: 15,
     flexDirection: 'row', alignItems: 'center',

@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 20, paddingTop: Platform.OS === 'ios' ? 50 : 40, paddingBottom: 15,
+    paddingHorizontal: 20, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 12 : 54, paddingBottom: 15,
     backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: theme.colors.divider
   },
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: theme.colors.heading },

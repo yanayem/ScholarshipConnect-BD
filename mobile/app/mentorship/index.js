@@ -77,7 +77,7 @@ export default function MentorsScreen() {
 
         <View style={styles.footer}>
            <View style={styles.tag}>
-             <Text style={styles.tagText}>{item.university || 'Verified Mentor'}</Text>
+             <Text style={styles.tagText} numberOfLines={1}>{item.university || 'Verified Mentor'}</Text>
            </View>
            <TouchableOpacity
              style={styles.requestBtn}
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   joinBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 },
   joinBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
   header: {
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 10 : 50,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 12 : 54,
     paddingHorizontal: 20,
     paddingBottom: 15,
     flexDirection: 'row', alignItems: 'center',
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   list: { padding: 20 },
   card: {
     backgroundColor: '#fff', borderRadius: 20, padding: 16, marginBottom: 16,
-    flexDirection: 'row', alignItems: 'center'
+    flexDirection: 'row', alignItems: 'flex-start'
   },
   avatarContainer: { position: 'relative' },
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
@@ -180,8 +180,8 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: 'bold', color: theme.colors.heading },
   expertise: { fontSize: 12, color: theme.colors.primary, fontWeight: '600', marginTop: 2 },
   bio: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 4, lineHeight: 18 },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
-  tag: { backgroundColor: theme.colors.background, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  tag: { backgroundColor: theme.colors.background, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, flexShrink: 1, maxWidth: '60%' },
   tagText: { fontSize: 10, color: theme.colors.textSecondary, fontWeight: 'bold' },
   requestBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 },
   requestBtnText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
