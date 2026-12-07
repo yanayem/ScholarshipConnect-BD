@@ -36,8 +36,9 @@ export default function UserAudit() {
     try {
         const res = await apiService.getUsers();
         if (res.ok) {
-            setUsers(res.data);
-            await cacheService.set('admin_users_directory', res.data, 20); // Cache for 20 mins
+            const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);
+            setUsers(list);
+            await cacheService.set('admin_users_directory', list, 20); // Cache for 20 mins
         }
     } catch (e) {
         console.error(e);
