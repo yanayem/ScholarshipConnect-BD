@@ -88,11 +88,13 @@ export default function ScholarshipsScreen() {
 
     // 2. Refresh from API + Live External Feeds in the background
     try {
-      const [scholarRes, profileRes, grudgedRes, oppRes] = await Promise.allSettled([
+      const [scholarRes, profileRes, grudgedRes, oppRes, scholars4devRes, roarRes] = await Promise.allSettled([
         apiService.getScholarships(),
         apiService.getProfile(),
         fetch('https://scholarships.grudged.io/api/scholarships?limit=25').then(r => r.json()),
         fetch('https://opportunitiescorners.com/wp-json/wp/v2/posts?search=scholarship&per_page=30').then(r => r.json()),
+        fetch('https://www.scholars4dev.com/wp-json/wp/v2/posts?per_page=20').then(r => r.json()),
+        fetch('https://www.scholarshiproar.com/wp-json/wp/v2/posts?per_page=20').then(r => r.json()),
       ]);
 
       const backendList =
@@ -101,16 +103,17 @@ export default function ScholarshipsScreen() {
           : [];
 
       const liveList = [];
-      if (oppRes.status === 'fulfilled' && Array.isArray(oppRes.value)) {
-        for (const p of oppRes.value) {
+      const addWpPosts = (res, sourcePrefix, providerName) => {
+        if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
+        for (const p of res.value) {
           const title = stripHtml(p?.title?.rendered || '');
           if (!title) continue;
           const summary = stripHtml(p?.excerpt?.rendered || '');
           const ft = detectFundingType({ title, description: summary });
           liveList.push({
-            id: `live-opp-${p.id}`,
+            id: `${sourcePrefix}-${p.id}`,
             title,
-            provider: 'International Scholarship Feed',
+            provider: providerName,
             country: 'International',
             amount: ft,
             funding_type: ft,
@@ -121,7 +124,11 @@ export default function ScholarshipsScreen() {
             is_external: true,
           });
         }
-      }
+      };
+
+      addWpPosts(oppRes, 'live-opp', 'Opportunities Corners');
+      addWpPosts(scholars4devRes, 'live-s4d', 'Scholars4Dev');
+      addWpPosts(roarRes, 'live-roar', 'ScholarshipRoar');
 
       if (grudgedRes.status === 'fulfilled' && Array.isArray(grudgedRes.value?.results)) {
         for (const s of grudgedRes.value.results) {
@@ -226,12 +233,42 @@ export default function ScholarshipsScreen() {
       if (!isNaN(deadlineDate.getTime()) && deadlineDate < today) return false;
     }
 
-    const matchSearch = (s.title || '').toLowerCase().includes(search.toLowerCase()) ||
-                        (s.provider || '').toLowerCase().includes(search.toLowerCase()) ||
-                        (s.description || '').toLowerCase().includes(search.toLowerCase());
-    const matchCountry = country === 'All' || (s.country || '').toLowerCase().includes(country.toLowerCase());
-    const matchLevel = level === 'All' || (s.level || '').toLowerCase().includes(level.toLowerCase());
-    const matchField = field === 'All' || (s.field || '').toLowerCase().includes(field.toLowerCase());
+    const q = search.trim().toLowerCase();
+    const searchableText = `${s.title || ''} ${s.provider || ''} ${s.description || ''} ${s.country || ''} ${s.field || ''} ${s.level || ''}`.toLowerCase();
+    const matchSearch = !q || searchableText.includes(q);
+
+    const countryLower = country.toLowerCase();
+    const matchCountry = country === 'All' ||
+      (s.country || '').toLowerCase().includes(countryLower) ||
+      (s.title || '').toLowerCase().includes(countryLower) ||
+      (s.description || '').toLowerCase().includes(countryLower);
+
+    const levelText = `${s.level || ''} ${s.title || ''} ${s.description || ''}`.toLowerCase();
+    let matchLevel = level === 'All' || levelText.includes('all level');
+    if (!matchLevel) {
+      if (level === 'Bachelors') {
+        matchLevel = levelText.includes('bachelor') || levelText.includes('undergraduate');
+      } else if (level === 'Masters') {
+        matchLevel = levelText.includes('master') || levelText.includes('graduate') || levelText.includes('postgraduate');
+      } else if (level === 'PhD') {
+        matchLevel = levelText.includes('phd') || levelText.includes('doctor');
+      } else {
+        matchLevel = levelText.includes(level.toLowerCase());
+      }
+    }
+
+    const fieldText = `${s.field || ''} ${s.title || ''} ${s.description || ''}`.toLowerCase();
+    let matchField = field === 'All' || (s.field || '').toLowerCase().includes('all');
+    if (!matchField) {
+      if (field === 'STEM') {
+        matchField = fieldText.includes('stem') || fieldText.includes('science') || fieldText.includes('technology') || fieldText.includes('engineering') || fieldText.includes('math');
+      } else if (field === 'Computer Science') {
+        matchField = fieldText.includes('computer science') || fieldText.includes('software') || fieldText.includes('computing') || fieldText.includes('data science') || fieldText.includes('ai');
+      } else {
+        matchField = fieldText.includes(field.toLowerCase());
+      }
+    }
+
     const matchFunding = funding === 'All' || detectFundingType(s) === funding;
 
     return matchSearch && matchCountry && matchLevel && matchField && matchFunding;
