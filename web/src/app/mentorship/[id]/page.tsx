@@ -154,7 +154,9 @@ export default function MentorProfilePage({ params }: { params: Promise<{ id: st
 
   const avatar = getAvatarUrl(mentor) || getAvatarUrl(mentor.user);
   const mentorName = mentor.full_name || mentor.username || 'Mentor';
-  const averageRating = mentor.rating ? parseFloat(mentor.rating).toFixed(1) : (reviews.length > 0 ? (reviews.reduce((acc, r) => acc + (r.rating || 5), 0) / reviews.length).toFixed(1) : '5.0');
+  const averageRating = reviews.length > 0
+    ? (reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
+    : (mentor.rating && parseFloat(mentor.rating) > 0 ? parseFloat(mentor.rating).toFixed(1) : '0.0');
   const expertiseTags = mentor.expertise_areas || mentor.research_interests ? (mentor.expertise_areas || mentor.research_interests).split(',').map((t: string) => t.trim()) : [];
 
   return (

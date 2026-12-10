@@ -209,7 +209,9 @@ export default function BookSessionPage({ params }: { params: Promise<{ id: stri
                   </h3>
                   <p className="text-xs text-primary font-medium flex items-center gap-1 mt-0.5">
                     <GraduationCap size={14} />
-                    {mentor?.university || 'Verified Overseas Mentor'}
+                    {mentor?.is_staff
+                      ? 'Official Administrator'
+                      : (mentor?.major_course || mentor?.university || 'Verified Mentor')}
                   </p>
                 </div>
               </div>

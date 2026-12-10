@@ -126,6 +126,10 @@ export default function MentorProfileScreen() {
     </View>
   );
 
+  const computedRating = reviews.length > 0
+    ? (reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
+    : (mentor?.rating && parseFloat(mentor.rating) > 0 ? parseFloat(mentor.rating).toFixed(1) : '0.0');
+
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
@@ -172,7 +176,7 @@ export default function MentorProfileScreen() {
           ) : mentor.is_mentor ? (
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
-                <Text style={styles.statVal}>{mentor.rating || '0.0'}</Text>
+                <Text style={styles.statVal}>{computedRating}</Text>
                 <Text style={styles.statLab}>Rating</Text>
               </View>
               <View style={styles.statDivider} />
@@ -182,7 +186,7 @@ export default function MentorProfileScreen() {
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statBox}>
-                <Text style={styles.statVal}>{mentor.reviews_count || 0}</Text>
+                <Text style={styles.statVal}>{reviews.length || mentor.reviews_count || 0}</Text>
                 <Text style={styles.statLab}>Reviews</Text>
               </View>
             </View>
