@@ -374,10 +374,31 @@ export const apiService = {
     });
   },
 
+  async getPublicProfile(userId: number | string) {
+    return await safeFetch(`${API_URL}/accounts/public-profile/${userId}/`, {
+      method: 'GET',
+      headers: await getHeaders(true),
+    });
+  },
+
   async getMentors() {
     return await safeFetch(`${API_URL}/community/mentors/`, {
       method: 'GET',
       headers: await getHeaders(true),
+    });
+  },
+
+  async requestMentorship(mentorId: number | string, topic: string, message: string, scheduledDate?: string | null, scheduledTime?: string | null) {
+    return await safeFetch(`${API_URL}/community/mentorships/`, {
+      method: 'POST',
+      headers: await getHeaders(true),
+      body: JSON.stringify({
+        mentor: mentorId,
+        topic,
+        message,
+        scheduled_date: scheduledDate || null,
+        scheduled_time: scheduledTime || null,
+      }),
     });
   },
 
