@@ -1,0 +1,33 @@
+{
+  "name": "04 - Personalized Scholarship Alerts (Webhook)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scholarship-approved",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "webhook-approved",
+      "name": "Authenticated Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = items[0]?.json?.body || items[0]?.json || {};\nif (!payload.scholarship_id || !payload.title) {\n  throw new Error('Invalid scholarship payload');\n}\nreturn [{ json: { scholarship_id: payload.scholarship_id, title: payload.title, dry_run: payload.dry_run !== false } }];"
+      },
+      "id": "validate-payload",
+      "name": "Validate Scholarship Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    }
+  ],
+  "connections": {
+    "Authenticated Webhook": { "main": [[{ "node": "Validate Scholarship Payload", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Dhaka" }
+}

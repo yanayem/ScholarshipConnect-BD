@@ -1,0 +1,44 @@
+{
+  "name": "01 - Scholarship Feed Collector (Scholars4Dev)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 6 }]
+        }
+      },
+      "id": "schedule-trigger-1",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://www.scholars4dev.com/wp-json/wp/v2/posts?per_page=10",
+        "options": { "timeout": 10000 }
+      },
+      "id": "http-scholars4dev",
+      "name": "Fetch Scholars4Dev",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const p = item.json;\n  const strip = (s) => (s || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();\n  return {\n    json: {\n      external_id: `s4d-${p.id}`,\n      title: strip(p.title?.rendered),\n      official_link: p.link || '',\n      description: strip(p.excerpt?.rendered),\n      provider: 'Scholars4Dev',\n      status: 'pending_review',\n      source: 'n8n-feed-collector'\n    }\n  };\n});"
+      },
+      "id": "normalize-posts",
+      "name": "Normalize Scholarship Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": { "main": [[{ "node": "Fetch Scholars4Dev", "type": "main", "index": 0 }]] },
+    "Fetch Scholars4Dev": { "main": [[{ "node": "Normalize Scholarship Fields", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Dhaka" }
+}

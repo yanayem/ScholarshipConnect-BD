@@ -1,0 +1,44 @@
+{
+  "name": "02 - Upcoming Deadline Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 9 }]
+        }
+      },
+      "id": "daily-9am",
+      "name": "Daily 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SCHOLARCONNECT_API_URL}}/scholarships/",
+        "options": { "timeout": 10000 }
+      },
+      "id": "fetch-scholarships",
+      "name": "Fetch Active Scholarships",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date();\nconst cutoff = new Date(today.getTime() + 14 * 86400000);\nconst raw = items[0]?.json;\nconst list = Array.isArray(raw) ? raw : (raw?.results || []);\nreturn list\n  .filter(s => s.deadline && new Date(s.deadline) >= today && new Date(s.deadline) <= cutoff)\n  .map(s => ({ json: { id: s.id, title: s.title, deadline: s.deadline, country: s.country, official_link: s.official_link } }));"
+      },
+      "id": "filter-upcoming",
+      "name": "Filter 14-Day Deadlines",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Daily 9 AM": { "main": [[{ "node": "Fetch Active Scholarships", "type": "main", "index": 0 }]] },
+    "Fetch Active Scholarships": { "main": [[{ "node": "Filter 14-Day Deadlines", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Dhaka" }
+}

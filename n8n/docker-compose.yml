@@ -1,0 +1,23 @@
+services:
+  n8n:
+    image: n8nio/n8n:1.76.1
+    container_name: scholarconnect-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Asia/Dhaka}
+      - TZ=${GENERIC_TIMEZONE:-Asia/Dhaka}
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      - SCHOLARCONNECT_API_URL=${SCHOLARCONNECT_API_URL:-http://host.docker.internal:8000/api}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/home/node/.n8n/workflows:ro
+
+volumes:
+  n8n_data:
