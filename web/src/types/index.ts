@@ -24,6 +24,9 @@ export interface Scholarship {
 export interface Recommendation {
   scholarship: Scholarship;
   match_score: number;
+  eligibility_status?: string;
+  failed_requirements?: string[];
+  missing_requirements?: string[];
 }
 
 export interface User {

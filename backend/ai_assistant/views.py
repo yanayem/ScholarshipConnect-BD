@@ -244,13 +244,26 @@ class AILiveSupportView(APIView):
         user_msg = AIChatMessage.objects.create(user=request.user, message=message, is_user=True)
         
         try:
-            result = AIService.live_support(message, history)
+            from .rag import retrieve_relevant_scholarships, build_grounded_context
+            active_scholarships = list(Scholarship.objects.filter(status='active'))
+            retrieved = retrieve_relevant_scholarships(message, active_scholarships, top_k=5)
+            context_block, citations = build_grounded_context(retrieved)
+
+            grounded_message = (
+                f"{context_block}\n\n"
+                "INSTRUCTION: Answer the user's question using ONLY the verified records above for scholarship-specific facts. "
+                "Cite sources using [1], [2], etc. If a detail is not in the records, say it is unverified.\n\n"
+                f"USER QUESTION: {message}"
+            ) if context_block else message
+
+            result = AIService.live_support(grounded_message, history)
             
             # Save AI response
             ai_msg = AIChatMessage.objects.create(user=request.user, message=result, is_user=False)
 
             return Response({
                 'response': result,
+                'citations': citations,
                 'user_msg_id': str(getattr(user_msg, '_id', '')),
                 'ai_msg_id': str(getattr(ai_msg, '_id', ''))
             })

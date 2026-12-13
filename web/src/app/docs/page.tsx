@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Code2,
   Users,
-  Github,
+  ExternalLink,
   Copy,
   Check,
   ArrowLeft,
@@ -263,7 +263,7 @@ export default function DocsPage() {
     {
       id: 'source-code-demo',
       title: 'Source Code & Live Demo',
-      icon: Github,
+      icon: ExternalLink,
       content: (
         <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
           <p>
