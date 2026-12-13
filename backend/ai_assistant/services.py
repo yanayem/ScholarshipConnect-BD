@@ -518,19 +518,22 @@ class AIService:
         s_level = (scholarship_details.get('level', '') or '').lower().strip()
         s_eligibility = scholarship_details.get('eligibility', '') or ''
 
-        # 1. IELTS Extraction via NLP Regex or Scholarship min_ielts field
+        # 1. IELTS Extraction via NLP Regex or Scholarship min_ielts field (never assume 6.5 default)
         match_ielts = re.search(r'IELTS\s*[:>=]?\s*(\d+(\.\d+)?)', s_eligibility, re.IGNORECASE)
         try:
             s_min_ielts = float(scholarship_details.get('min_ielts') or 0)
         except (ValueError, TypeError):
             s_min_ielts = 0.0
-        req_ielts = float(match_ielts.group(1)) if match_ielts else (s_min_ielts if s_min_ielts > 0 else 6.5)
+        req_ielts = float(match_ielts.group(1)) if match_ielts else (s_min_ielts if s_min_ielts > 0 else None)
 
-        if user_ielts >= req_ielts:
+        if req_ielts is None:
+            ielts_score = 0
+            ielts_status = "Verification Required (official IELTS threshold not specified)"
+        elif user_ielts >= req_ielts:
             ielts_score = 35
             ielts_status = f"Satisfies required threshold ({user_ielts:.1f} >= {req_ielts:.1f})"
         else:
-            ielts_score = max(0, int((user_ielts / req_ielts) * 35)) if req_ielts > 0 else 35
+            ielts_score = max(0, int((user_ielts / req_ielts) * 35)) if req_ielts > 0 else 0
             ielts_status = f"Below target threshold ({user_ielts:.1f} < {req_ielts:.1f})"
 
         # 2. Level Synonym Token Equivalence

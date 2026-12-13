@@ -279,22 +279,28 @@ class AIGenerateBioView(APIView):
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 from scholarships.serializers import ScholarshipSerializer
+from .matchmaker import (
+    validate_ielts_band,
+    safe_parse_ielts_band,
+    compute_tfidf_similarities,
+    score_single_scholarship,
+)
 
-def calculate_hybrid_scholarship_matches(profile, request, limit=20):
-    try:
-        from sklearn.feature_extraction.text import TfidfVectorizer
-        from sklearn.metrics.pairwise import cosine_similarity
-        SKLEARN_OK = True
-    except ImportError:
-        SKLEARN_OK = False
-
-    scholarships = list(Scholarship.objects.filter(status='active'))
+def calculate_hybrid_scholarship_matches(profile, request, limit=20, ielts_override=None):
+    from django.utils import timezone
+    today = timezone.localdate()
+    scholarships = [
+        s for s in Scholarship.objects.filter(status='active')
+        if getattr(s, 'deadline', None) is None or s.deadline >= today
+    ]
     if not scholarships:
         return []
 
     target_countries = [c.strip().lower() for c in (profile.target_countries or "").split(',') if c.strip() and c.strip().lower() != 'none']
     pref_fields = [f.strip().lower() for f in f"{profile.major_course or ''}, {profile.department or ''}, {profile.research_interests or ''}".split(',') if f.strip() and f.strip().lower() != 'none']
     skills = [s.strip().lower() for s in (profile.skills or "").split(',') if s.strip()]
+
+    student_ielts = ielts_override if ielts_override is not None else safe_parse_ielts_band(getattr(profile, 'ielts_score', None))
 
     user_cgpa = None
     if profile.cgpa is not None:
@@ -318,139 +324,38 @@ def calculate_hybrid_scholarship_matches(profile, request, limit=20):
     ]
     profile_text = " ".join([t for t in profile_tokens if t and t.lower() != 'none']).lower()
 
-    scholarship_texts = []
-    for s in scholarships:
-        st = f"{s.title} {s.provider or ''} {s.country or ''} {s.field or ''} {s.category or ''} {s.level or ''} {s.description or ''} {s.eligibility or ''}".lower()
-        scholarship_texts.append(st)
+    scholarship_texts = [
+        f"{s.title} {s.provider or ''} {s.country or ''} {s.field or ''} {s.category or ''} {s.level or ''} {s.description or ''} {s.eligibility or ''}".lower()
+        for s in scholarships
+    ]
 
-    cosine_sims = None
-    if SKLEARN_OK and profile_text.strip() and scholarship_texts:
-        try:
-            vectorizer = TfidfVectorizer(stop_words='english')
-            tfidf_matrix = vectorizer.fit_transform([profile_text] + scholarship_texts)
-            cosine_sims = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:]).flatten()
-        except Exception:
-            cosine_sims = None
-
-    country_aliases = {
-        'usa': ['usa', 'us', 'united states', 'america'],
-        'uk': ['uk', 'united kingdom', 'britain', 'england'],
-        'canada': ['canada', 'cad'],
-        'germany': ['germany', 'ger', 'deutschland'],
-        'australia': ['australia', 'aus'],
-        'japan': ['japan'],
-        'china': ['china'],
-        'europe': ['europe', 'eu'],
-    }
-
-    level_aliases = {
-        'bachelors': ['bachelors', 'undergraduate', 'undergrad', 'bsc', 'ba', 'b.sc', 'hsc'],
-        'masters': ['masters', 'postgraduate', 'postgrad', 'msc', 'ma', 'm.sc'],
-        'phd': ['phd', 'doctorate', 'doctoral'],
-    }
+    cosine_sims = compute_tfidf_similarities(profile_text, scholarship_texts)
 
     results = []
     for idx, s in enumerate(scholarships):
-        score = 0
-        s_country = (s.country or "").lower()
-        s_field = (s.field or "").lower()
-        s_level = (s.level or "").lower()
-        s_title = (s.title or "").lower()
-        s_desc = (s.description or "").lower()
-        s_elig = (s.eligibility or "").lower()
-
-        s_min_cgpa = None
-        if s.min_cgpa is not None:
-            try:
-                s_min_cgpa = float(s.min_cgpa)
-            except (ValueError, TypeError):
-                s_min_cgpa = None
-
-        # 1. CGPA Scoring (Up to 25 pts)
-        if s_min_cgpa is not None:
-            if user_cgpa is not None:
-                if user_cgpa >= s_min_cgpa:
-                    score += 25
-                elif user_cgpa >= (s_min_cgpa - 0.3):
-                    score += 15
-                else:
-                    score += 5
-            else:
-                score += 12
-        else:
-            if user_cgpa is not None:
-                score += 20
-            else:
-                score += 15
-
-        # 2. Country Scoring (Up to 25 pts)
-        if any(c in s_country for c in ['worldwide', 'global', 'international', 'any', 'all', 'open']):
-            score += 25
-        elif target_countries:
-            c_match = False
-            for tc in target_countries:
-                if tc in s_country or s_country in tc:
-                    c_match = True
-                    break
-                for canonical, aliases in country_aliases.items():
-                    if any(a in tc for a in aliases) and any(a in s_country for a in aliases):
-                        c_match = True
-                        break
-                if c_match:
-                    break
-            score += 25 if c_match else 8
-        else:
-            score += 15
-
-        # 3. Field / Major & Skills Scoring (Up to 25 pts)
-        if any(f in s_field for f in ['general', 'any', 'all', 'open', 'multidisciplinary', 'stem']):
-            score += 22
-        elif pref_fields or skills:
-            f_match = False
-            for pf in pref_fields:
-                if pf in s_field or s_field in pf or pf in s_title or pf in s_desc or pf in s_elig:
-                    f_match = True
-                    break
-            if not f_match and skills:
-                for sk in skills:
-                    if sk in s_field or sk in s_title or sk in s_desc or sk in s_elig:
-                        f_match = True
-                        break
-            score += 25 if f_match else 10
-        else:
-            score += 15
-
-        # 4. Academic Level Scoring (Up to 15 pts)
-        if any(l in s_level for l in ['all', 'any', 'open']):
-            score += 15
-        elif user_level:
-            level_matched = False
-            if user_level in s_level or s_level in user_level:
-                level_matched = True
-            else:
-                for canonical, aliases in level_aliases.items():
-                    if any(a in user_level for a in aliases) and any(a in s_level for a in aliases):
-                        level_matched = True
-                        break
-            score += 15 if level_matched else 6
-        else:
-            score += 10
-
-        # 5. NLP Cosine Similarity Bonus (Up to 15 pts)
-        if cosine_sims is not None and idx < len(cosine_sims):
-            nlp_score = int(cosine_sims[idx] * 15)
-            score += nlp_score
-
-        final_score = min(max(score, 15), 100)
+        nlp_sim = cosine_sims[idx] if (cosine_sims is not None and idx < len(cosine_sims)) else 0.0
+        scored = score_single_scholarship(
+            scholarship=s,
+            student_ielts=student_ielts,
+            user_cgpa=user_cgpa,
+            target_countries=target_countries,
+            pref_fields=pref_fields,
+            skills=skills,
+            user_level=user_level,
+            nlp_sim=nlp_sim,
+        )
 
         s_data = ScholarshipSerializer(s, context={'request': request}).data
-
         results.append({
             'scholarship': s_data,
-            'match_score': final_score
+            **scored,
         })
 
-    results.sort(key=lambda x: x['match_score'], reverse=True)
+    # Rank eligible/pending matches above confirmed ineligible ones, then by match_score
+    results.sort(
+        key=lambda x: (x['eligibility_status'] != 'ineligible', x['match_score']),
+        reverse=True,
+    )
     return results[:limit]
 
 class AIMatchmakerView(APIView):
@@ -463,11 +368,14 @@ class AIMatchmakerView(APIView):
     )
     def get(self, request):
         try:
+            ielts_param = request.query_params.get('ielts_score')
+            ielts_override = validate_ielts_band(ielts_param) if ielts_param not in (None, '') else None
+
             profile, _ = Profile.objects.get_or_create(user=request.user)
             is_pro = profile.is_currently_pro
             
             limit = 20 if is_pro else 12
-            recommendations = calculate_hybrid_scholarship_matches(profile, request, limit=limit)
+            recommendations = calculate_hybrid_scholarship_matches(profile, request, limit=limit, ielts_override=ielts_override)
 
             return Response({
                 'recommendations': recommendations,

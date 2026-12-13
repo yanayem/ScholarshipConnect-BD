@@ -102,6 +102,16 @@ export default function MatchmakerPage() {
                             {item.scholarship.level}
                           </span>
                         )}
+                        {item.eligibility_status === 'ineligible' && (
+                          <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 font-medium">
+                            Ineligible{item.failed_requirements?.[0] ? `: ${item.failed_requirements[0]}` : ''}
+                          </span>
+                        )}
+                        {item.eligibility_status === 'verification_pending' && (
+                          <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">
+                            Verify{item.missing_requirements?.[0] ? `: ${item.missing_requirements[0]}` : ''}
+                          </span>
+                        )}
                       </div>
                     </div>
 
