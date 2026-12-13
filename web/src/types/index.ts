@@ -28,6 +28,7 @@ export interface Recommendation {
 
 export interface User {
   id: number;
+  user_id?: number;
   email: string;
   username?: string;
   full_name: string;
