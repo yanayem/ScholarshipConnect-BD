@@ -37,16 +37,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fUser) => {
-      setFirebaseUser(fUser);
-      if (fUser) {
-        // When firebase user is available, sync with Django backend
-        await refreshProfile();
+    let unsubscribe: () => void = () => {};
+    try {
+      if (auth && auth.app) {
+        unsubscribe = onAuthStateChanged(auth, async (fUser) => {
+          setFirebaseUser(fUser);
+          if (fUser) {
+            // When firebase user is available, sync with Django backend
+            await refreshProfile();
+          } else {
+            setUser(null);
+          }
+          setLoading(false);
+        }, (err) => {
+          console.error("onAuthStateChanged error:", err);
+          setLoading(false);
+        });
       } else {
-        setUser(null);
+        setLoading(false);
       }
+    } catch (err) {
+      console.error("Auth initialization error in AuthContext:", err);
       setLoading(false);
-    });
+    }
 
     return () => unsubscribe();
   }, []);
