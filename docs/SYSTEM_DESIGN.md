@@ -2,7 +2,7 @@
 
 ScholarshipConnectBD helps students discover scholarships, compare eligibility requirements and track applications. A Next.js website and an Expo mobile app share a Django REST API. The API connects user profiles, scholarship records, documents and application history.
 
-[Architecture](#architecture) · [Data flow](#data-flow) · [Use cases](#use-cases) · [Student activity](#student-activity) · [Data model](#data-model) · [Classes](#classes) · [AI and automation](#ai-and-automation) · [Security](#security)
+[Architecture](#architecture) · [Data flow](#data-flow) · [Use cases](#use-cases) · [Student activity](#student-activity) · [Data model](#data-model) · [Classes](#classes) · [AI and automation](#ai-and-automation) · [Exports](#exports) · [Webhooks](#webhooks) · [Security](#security) · [Operations and verification](#operations-and-verification) · [Development workflow](#development-workflow-and-references)
 
 ## Architecture
 
@@ -18,6 +18,15 @@ The diagram follows the web client. The mobile app calls the same backend. The w
 | Persistence | Map Django models to MongoDB through Djongo | [Database settings](../backend/core/settings.py) |
 | Document storage | Keep ownership and file references in the application database and store vault files through Cloudinary | [UserDocument](../backend/applications/models.py) |
 | Academic search | Query university and researcher directories through Next.js routes | [Universities](../web/src/app/api/universities/route.ts) · [Professors](../web/src/app/api/professors/route.ts) |
+
+### Request lifecycle
+
+1. The client signs in through Firebase and includes the ID token in the Authorization header of protected requests.
+2. The [authentication class](../backend/accounts/authentication.py) verifies the token using the Firebase Admin SDK. It uses the UID as the Django username when looking up or creating the local account. The profile holds application-specific information such as academic qualifications.
+3. The view checks permissions and selects the records relevant to the operation. For example, the saved-scholarship list filters by the requesting user, while the administrative data-quality report requires staff access.
+4. A serializer converts model data into response fields. Downloads use a separate file renderer. Views that call external providers also depend on their credentials and availability.
+
+The standard database configuration uses Djongo. Setting `USE_SQLITE_FOR_TESTS=True` selects an in-memory SQLite database for isolated tests. MongoDB migrations and storage behavior require separate verification.
 
 ## Data flow
 
@@ -37,6 +46,21 @@ The nine processes in the diagram group related requests. A student can use seve
 | 8. Subscriptions and payments | Checkout request and gateway result | Payment record and membership update when confirmed |
 | 9. Academic exploration | University or researcher search criteria | Directory results from external services |
 
+### Scholarship intake and review
+
+A listing describes an award. An application records one student's progress toward that award. The two records have separate owners, permissions and review outcomes.
+
+| Entry point | Processing | Result |
+| --- | --- | --- |
+| `POST /api/scholarships/` | The [view set](../backend/scholarships/views.py) records the submitter and checks staff status. | Staff submissions start as active. Other submissions start as pending. |
+| `POST /api/scholarships/extract-url/` | The server fetches HTML, removes non-content elements with BeautifulSoup and sends up to 8,000 characters to the model. | Returns a structured preview with the supplied URL as the official link. This action does not save the listing. |
+| `POST /api/scholarships/ai-extract/` | The server parses model output from supplied text and attempts to convert the deadline to a date. | Creates a listing. Invalid dates become empty, so reviewers should check the deadline and original source. |
+| `POST /api/scholarships/{id}/approve/` | Staff submit an `action` of `approve` or `reject`. | Approval sets `active`. Rejection sets `rejected`. This action refuses to reject an already active listing. |
+
+When the previous state was pending and a submitter exists, the review handler attempts to add **200 ScholarPoints** for approval or deduct **50** for rejection. The [notification helper](../backend/notifications/utils.py) creates an in-app record, attempts Firebase Cloud Messaging delivery and optionally sends email. A stored notice alone cannot confirm that a device received the push.
+
+The separate [discovery command](../backend/scholarships/management/commands/auto_find_scholarships.py) searches for candidate URLs and parses pages in batches. Running that command requires BeautifulSoup and a configured model provider. The command itself does not establish a recurring schedule.
+
 ## Use cases
 
 ![UML use cases for students, mentors, administrators and external systems](./diagrams/use-cases.webp)
@@ -44,6 +68,18 @@ The nine processes in the diagram group related requests. A student can use seve
 - **Students** search for awards, check eligibility, prepare documents, track applications and request mentorship.
 - **Mentors** manage availability, respond to connection requests and coordinate sessions. The [community models](../backend/community/models.py) distinguish connections, sessions and reviews.
 - **Administrators** moderate listings and discussions, review applications and send announcements. Publishing an award and updating a student's application are separate actions.
+
+### Mentorship and communication
+
+A student may connect with a mentor and separately request a consultation. The two operations use different status values in the [community models](../backend/community/models.py).
+
+| Record | Relationship | Stored state |
+| --- | --- | --- |
+| `MentorConnection` | Sender and receiver, unique per ordered pair | `pending`, `accepted` or `rejected` |
+| `MentorshipSession` | Mentor, mentee, topic and message, with optional date and time | `pending`, `approved`, `rejected` or `completed` |
+| `ChatMessage` | Sender and receiver, with text or image content | Read flag and optional reaction |
+
+An accepted connection does not imply that a session has been approved. A client should read the booking record before showing a confirmed appointment.
 
 ## Student activity
 
@@ -80,6 +116,18 @@ sequenceDiagram
 ```
 
 > **Document selection matters.** On creation, a nonempty `documents` list links only matching files owned by the applicant. An empty or omitted list links **all documents in that applicant's vault**. Clients should make this behavior clear before submission.
+
+### Document and application operations
+
+| User action | API operation | Effect |
+| --- | --- | --- |
+| Save an opportunity | `POST /api/applications/saved/` | Creates a bookmark independently of an application. |
+| Upload a file | `POST /api/applications/documents/` | Creates a vault record that can be referenced by document ID. |
+| Apply | `POST /api/applications/apply/` | Associates a scholarship with the applicant, application type and supporting documents. |
+| Remove an attachment | `DELETE /api/applications/apply/{id}/documents/{doc_id}/` | Removes the association with this application. The file remains in the vault. |
+| Update progress | `PATCH /api/applications/apply/{id}/` | The staff handler records the supplied status and attempts to notify the applicant. |
+
+For example, a student can attach one transcript to two applications. Removing its link from the first application leaves the second association intact. Deleting the vault record is a separate operation at `/api/applications/documents/{id}/`.
 
 ## Data model
 
@@ -126,10 +174,63 @@ The ER diagram represents Django model relationships. The database adapter deter
 
 The [AI service](../backend/ai_assistant/services.py) tries Groq, Gemini and OpenRouter in order. The architecture diagram shows Gemini as one example. Provider availability depends on configuration.
 
+### How to interpret a match score
+
+The [scoring function](../backend/ai_assistant/matchmaker.py) calculates a ranking score and a separate eligibility decision. The score measures profile fit. It is not a probability of receiving funding.
+
+| Component | Maximum points | How the matcher uses it |
+| --- | ---: | --- |
+| Country | 25 | Compares preferences and country aliases, including worldwide awards. |
+| Field and skills | 25 | Looks for preferred subjects or skills in the listing. |
+| IELTS | 20 | Awards 20 for meeting a required band, 10 for a half-band shortfall and 5 for a one-band shortfall. |
+| Academic level | 15 | Compares degree levels and aliases. |
+| Text similarity | 15 | Multiplies the bounded TF-IDF cosine similarity by 15. The contribution is zero if similarity is unavailable. |
+
+**Worked example.** A student earns 25 for country, 25 for field, 15 for level and 12 for similarity. With IELTS 6.0 against a required 6.5, the student earns another 10 and scores **87/100**. The mandatory IELTS check still returns `ineligible`. If the award explicitly states that IELTS is not required (`not_required`), the remaining 77 points are scaled from 80 to 100 and rounded to **96.2** by Python's round-to-even rule.
+
+The matcher checks minimum CGPA separately. A failed mandatory check takes precedence over missing information. Missing required scores or an unknown English requirement produce `verification_pending` when no check has failed. An `eligible` result covers the rules evaluated by the matcher. Applicants still need to review the provider's full criteria.
+
+### Writing tools and usage limits
+
+The [AI routes](../backend/ai_assistant/urls.py) separate SOP drafting, review, paraphrasing and CV review. The [usage helper](../backend/ai_assistant/views.py) permits five operations per day for free accounts on views that call it. It resets the counter when the date changes and increments it before generation. A failed generation may therefore consume an operation. Accounts with current Pro access bypass this check.
+
+[Profile.is_currently_pro](../backend/accounts/models.py) checks the membership flag and expiry. A timed upgrade can extend an active subscription. A lifetime upgrade has no expiry date.
+
 ### Optional integrations
 
 - **MCP.** The [server](../mcp_server/server.py) exposes six read tools, two resources and three prompts. Its [HTTP client](../mcp_server/client.py) reads the Django scholarship API. The default transport is stdio. Streamable HTTP requires explicit enablement and a configured token. See [MCP architecture](MCP_ARCHITECTURE.md).
 - **n8n.** The [workflow definitions](../n8n/workflows/) cover feed collection, deadline filtering, a scholarship API health check and alert payload validation. They ship inactive. The health check does not exercise model inference, and payload validation alone does not deliver an alert. See [n8n setup](N8N_SETUP_GUIDE.md).
+
+## Exports
+
+The [export views](../backend/scholarships/export_views.py) provide two GET endpoints. Both accept `export_format=json`, `csv`, `xlsx` or `pdf`. Unsupported formats return HTTP 400.
+
+| Endpoint | Access and default | Selection |
+| --- | --- | --- |
+| `/api/scholarships/export/` | Authenticated user, CSV | Up to 500 records in descending ID order, with optional case-insensitive country and level filters. |
+| `/api/scholarships/export/data-quality/` | Staff, JSON | Examines up to 500 records and returns those missing a deadline or official link. |
+
+For example, `GET /api/scholarships/export/?country=Germany&level=Masters&export_format=xlsx` requests a workbook. The standard columns are ID, title, provider, country, level, deadline and amount.
+
+- JSON includes `title`, `count` and `results`. CSV and XLSX use spreadsheet cell sanitization.
+- The [renderer](../backend/scholarships/exports.py) uses openpyxl for workbooks and ReportLab for a compact PDF. The PDF shows only the first five columns and truncates long values. Use a structured format when the deadline and amount matter.
+- The standard export starts from all scholarship records without an active-only filter. Its results can include pending or rejected listings. Confirm publication status before sharing an export publicly.
+
+## Webhooks
+
+The [webhook API](../backend/webhooks/urls.py) separates administrator-managed delivery from inbound notifications.
+
+**Outbound delivery**
+
+1. Staff register an endpoint and supported event names at `/api/webhooks/endpoints/`. A dry run records the operation without sending a request.
+2. The [delivery service](../backend/webhooks/services.py) checks for an existing idempotency key, records a delivery, validates the destination and signs the event payload. The default loop makes up to three attempts with backoff. To deduplicate repeated dispatches, callers must reuse a stable key.
+3. Staff can inspect `/api/webhooks/deliveries/` and request a manual retry with `POST /api/webhooks/deliveries/{id}/retry/`. A manual retry uses a derived key.
+
+**Inbound verification**
+
+`POST /api/webhooks/inbound/` checks `X-Webhook-Timestamp` and `X-Webhook-Signature` against the raw request body using [HMAC-SHA256](../backend/webhooks/security.py). The default timestamp tolerance is five minutes. The [receiver](../backend/webhooks/views.py) returns HTTP 401 on verification failure and HTTP 200 with an acceptance response on success.
+
+The receiver currently acknowledges valid requests without applying business changes. Timestamp validation alone cannot deduplicate an event repeated within the allowed window. The repository defines an outbound dispatcher, but no scholarship approval call to that dispatcher was found. Automatic delivery to n8n remains an integration step.
 
 ## Security
 
@@ -140,8 +241,42 @@ The [AI service](../backend/ai_assistant/services.py) tries Groq, Gemini and Ope
 | Payment confirmation | The [SSLCommerz success handler](../backend/payments/views.py) checks gateway status, transaction ID, minimum amount and currency when configured. Outside mock mode, missing verification credentials return HTTP 503. |
 | External services | Provider credentials belong in server configuration. The [backend environment template](../backend/.env.example) lists configuration keys. |
 
+## Operations and verification
+
+| Signal | What it measures | Interpretation |
+| --- | --- | --- |
+| [GET /api/health/](../backend/core/urls.py) | Attempts to obtain a database cursor and returns 503 on a handled operational error. | This is a narrow database check. It does not exercise file storage, model providers or payments. |
+| [GET /api/ai/metrics/](../backend/ai_assistant/monitoring.py) | Staff can inspect counts, failures, cache hits, average duration, estimated cost and the latest 20 entries. | Each process retains up to 500 entries in memory. Restarts clear the data. Models without a configured price contribute a zero estimate. |
+
+The metrics recorder is called by [tests](../backend/tests_phase1.py). The provider functions currently do not call it. An empty dashboard cannot establish that no AI requests occurred, and the estimates are unsuitable for billing.
+
+### Reproduce the focused checks
+
+From the repository root, configure a disposable backend environment using the [environment template](../backend/.env.example). Install the backend dependencies and ensure `openpyxl` and `reportlab` are available for the export views. Then run the following in a POSIX shell.
+
+```sh
+cd backend
+USE_SQLITE_FOR_TESTS=True python manage.py test tests_phase1 ai_assistant.test_rag ai_assistant.test_matchmaker payments.test_payment_security
+```
+
+These suites cover export helpers, webhook checks, metrics access, retrieval, scoring and payment safeguards. The local receiver test posts a sample request directly. A full delivery test would also trigger a business event and verify the resulting signed payload and delivery record.
+
 ## Development workflow and references
 
-The [Agile workflow diagram](./diagrams/01_sdlc_agile.png) illustrates the project's Scrum process. For a change to an application status or API contract, review the model, serializer, request handler and both clients together. Update the affected diagram and check the documented response against the implementation.
+![Agile development cycle from backlog through sprint review](./diagrams/01_sdlc_agile.png)
+
+The Scrum workflow below uses an eligibility rule change as a running example.
+
+| Stage | Example deliverable |
+| --- | --- |
+| Product backlog | A student needs to distinguish an unknown IELTS requirement from an explicit exemption. |
+| Sprint planning | Define acceptance criteria for required, missing and exempt scores. |
+| Sprint backlog | Split work across parsing, scoring, API fields, client presentation and regression tests. |
+| Implementation | Update the rule and expose the reason for the eligibility result. |
+| Quality assurance | Check boundary scores and compare API responses with the displayed recommendation. |
+| Release candidate | Verify compatibility with existing profiles and records that lack IELTS values. |
+| Review and retrospective | Review ambiguous listings with stakeholders and add unresolved cases to the backlog. |
+
+For a change to an application status or API contract, review the model, serializer, request handler and both clients together. Update the affected diagram and check the documented response against the implementation.
 
 [User manual](../DOCUMENTATION.md) · [API routes](../backend/core/urls.py) · [Retrieval design](RAG_ARCHITECTURE.md) · [MCP security](MCP_SECURITY.md) · [Diagram files](./diagrams/)
