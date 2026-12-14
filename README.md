@@ -71,7 +71,7 @@ Winning this title is not the end of our journey. It is a milestone that inspire
 For a complete user manual, in-depth system architecture, Data Flow Diagrams (DFD), Entity-Relationship Diagrams (ERD), and our Agile (Scrum) SDLC Workflow, please refer to our core documentation:
 
 - **[Complete User Manual & Documentation](./DOCUMENTATION.md)**
-- **[System Design & Architecture](https://github.com/yanayem/ScholarshipConnect-BD/blob/main/backend/docs/SYSTEM_DESIGN.md)**
+- **[System Design & Architecture](docs/SYSTEM_DESIGN.md)**
 
 ### API Documentation (Swagger)
 The backend provides interactive API documentation powered by `drf-spectacular`.
@@ -93,7 +93,7 @@ The backend provides interactive API documentation powered by `drf-spectacular`.
 | [Entity-Relationship Diagram (ERD)](docs/diagrams/entity-relationships.webp) | How users, applications and uploaded documents relate to scholarships |
 | [UML Class Diagram](docs/diagrams/classes.webp) | Selected model attributes, methods and associations |
 
-[Agile development workflow](backend/docs/diagrams/01_sdlc_agile.png)
+[Agile development workflow](docs/diagrams/01_sdlc_agile.png)
 
 ---
 ## Phase 2 - Professional Redesign (Latest Updates)
@@ -313,11 +313,12 @@ ScholarshipConnectBD/
 │   │   ├── documents/            # Application certificates, resumes & SOP documents
 │   │   ├── profile_pics/         # User profile picture uploads
 │   │   └── scholarships/         # Scholarship banners and opportunity images
-│   ├── docs/                     # System Design & Legacy Documentation
-│   │   ├── diagrams/             # SDLC, DFD, ERD, and Architecture diagrams
-│   │   └── SYSTEM_DESIGN.md      # Detailed system analysis and DFD details
 │   ├── manage.py                 # Django Management CLI
 │   └── .env                      # Secure Credentials (DB URI, Firebase Keys)
+├── docs/                         # System design, MCP, RAG and n8n documentation
+│   ├── audit/                    # Audit findings
+│   ├── diagrams/                 # System models and workflow diagrams
+│   └── SYSTEM_DESIGN.md          # System analysis and data flows
 ├── DOCUMENTATION.md              # Complete User Manual & Technical Guide
 ├── SMART_MATCHMAKER.md           # Smart Matchmaker Architecture, Scoring Breakdown & Flowchart
 ├── AI_MATCHMAKER.md              # AI Algorithm & NLP Technical Deep-dive
