@@ -403,6 +403,13 @@ The app uses **Firebase SDK** for robust cross-platform authentication:
 | 20245103-151 | **Shudipto Ghosh** | Backend Developer | [shudiptoghosh](https://github.com/shudiptoghosh) |
 | 20245103-143 | **Dipta Dey** | QA Engineer / DB Admin | [Dipto-04](https://github.com/Dipto-04) |
 
+### Project Contributors
+
+| Name | Role | Contributions | GitHub |
+| :--- | :--- | :--- | :--- |
+| **Arefa Rahman** | Frontend Contributor | [IELTS input validation](https://github.com/yanayem/ScholarshipConnect-BD/commit/19977fa89d6f638090c6cee03c23c47022e21c52) and [browser caching for discussions and mentor profiles](https://github.com/yanayem/ScholarshipConnect-BD/commit/59048ce2e72b3ac04c0fb884769773d09a74458e) | [ArefaRahmanApy](https://github.com/ArefaRahmanApy) |
+| **Iftekhar Ifti** | Backend Contributor | [Eligibility API inputs](https://github.com/yanayem/ScholarshipConnect-BD/commit/4d73ae39d1c6fb12ade81b8026c9ce795fcfa86b) and [scholarship eligibility checks for IELTS, academic level and field of study](https://github.com/yanayem/ScholarshipConnect-BD/commit/9cfc529172a63eed3257d4ee26a7de2e762cfbc8) | [iftekharifti02](https://github.com/iftekharifti02) |
+
 ### Supervised By:
 **Jahid Tanvir**  
 Lecturer, Dept. of CSE  
