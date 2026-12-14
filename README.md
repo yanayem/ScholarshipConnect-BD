@@ -81,12 +81,19 @@ The backend provides interactive API documentation powered by `drf-spectacular`.
 - **OpenAPI Schema**: [http://localhost:8000/api/schema/](http://localhost:8000/api/schema/)
 
 ### Core Diagrams
-| Diagram Name | Preview Link |
-| :--- | :--- |
-| **Entity-Relationship Diagram (ERD)** | [View ER Diagram](https://github.com/yanayem/ScholarshipConnect-BD/blob/main/backend/docs/diagrams/03_er_diagram.png) |
-| **System Architecture** | [View Architecture](https://github.com/yanayem/ScholarshipConnect-BD/blob/main/backend/docs/diagrams/04_system_architecture.png) |
-| **Data Flow Diagram (Level 1)** | [View DFD Level 1](https://github.com/yanayem/ScholarshipConnect-BD/blob/main/backend/docs/diagrams/02_dfd_level_1.png) |
-| **SDLC Agile Workflow** | [View SDLC Process](https://github.com/yanayem/ScholarshipConnect-BD/blob/main/backend/docs/diagrams/01_sdlc_agile.png) |
+
+[Open the illustrated guide with all diagrams and screenshots](DOCUMENTATION.md#system-diagrams-and-screenshots)
+
+| Figure | What to look for |
+| --- | --- |
+| [Web architecture](web/public/docs/figures/architecture.webp) | How the Next.js client connects to Django, MongoDB and external services |
+| [Level 1 data flow](web/public/docs/figures/data-flow.webp) | How profile, scholarship and application data move between services |
+| [Use cases](web/public/docs/figures/use-cases.webp) | Actions available to students, mentors and administrators |
+| [Student activity](web/public/docs/figures/student-activity.webp) | From sign-in and scholarship search to direct or agency applications |
+| [Entity relationships](web/public/docs/figures/entity-relationships.webp) | How users, applications and uploaded documents relate to scholarships |
+| [Domain classes](web/public/docs/figures/classes.webp) | Selected model attributes, methods and associations |
+
+[Agile development workflow](backend/docs/diagrams/01_sdlc_agile.png)
 
 ---
 ## Phase 2 - Professional Redesign (Latest Updates)

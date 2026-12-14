@@ -19,6 +19,7 @@ Welcome to the official documentation for **ScholarshipConnectBD**. This guide p
    - [Application Workflow & Verification](#application-workflow--verification)
    - [System Analytics & Communications](#system-analytics--communications)
 5. [System Analysis (DFD Details)](#system-analysis-dfd-details)
+   - [System diagrams and screenshots](#system-diagrams-and-screenshots)
 6. [Technical Architecture](#technical-architecture)
 7. [Security & Authentication](#security--authentication)
 8. [FAQ & Troubleshooting](#faq--troubleshooting)
@@ -153,6 +154,46 @@ The platform offers a premium tier that users can unlock via two methods:
 
 ## System Analysis (DFD Details)
 The following diagrams describe the logical flow of data within the ScholarshipConnectBD ecosystem, ranging from high-level interactions to specific feature workflows.
+
+### System diagrams and screenshots
+
+The diagrams show the web application and selected data relationships. Screenshots illustrate the submission version. Listings, scores, prices and available services may change. Select a title to open the full-size figure.
+
+#### System diagrams
+
+| Figure | What to look for |
+| --- | --- |
+| [Web architecture](web/public/docs/figures/architecture.webp) | How the Next.js client connects to Django, MongoDB and external services |
+| [Level 1 data flow](web/public/docs/figures/data-flow.webp) | How profile, scholarship and application data move between services |
+| [Use cases](web/public/docs/figures/use-cases.webp) | Actions available to students, mentors and administrators |
+| [Student activity](web/public/docs/figures/student-activity.webp) | From sign-in and scholarship search to direct or agency applications |
+| [Entity relationships](web/public/docs/figures/entity-relationships.webp) | How users, applications and uploaded documents relate to scholarships |
+| [Domain classes](web/public/docs/figures/classes.webp) | Selected model attributes, methods and associations |
+
+#### Account and scholarship search
+
+| Figure | What to look for |
+| --- | --- |
+| [Public homepage](web/public/docs/figures/landing.webp) | Browse recently added scholarship opportunities |
+| [Sign in](web/public/docs/figures/sign-in.webp) | Access a student account with email or Google |
+| [Password recovery](web/public/docs/figures/forgot-password.webp) | Request a reset link by email |
+| [Scholarship search](web/public/docs/figures/scholarships.webp) | Narrow opportunities using the scholarship filters |
+| [Scholarship details](web/public/docs/figures/scholarship-details.webp) | Review funding, requirements and application options |
+| [Profile matches](web/public/docs/figures/matches.webp) | Compare recommendations and their match scores |
+| [Eligibility check](web/public/docs/figures/eligibility.webp) | Compare academic qualifications with award requirements |
+| [Deadline calendar](web/public/docs/figures/deadlines.webp) | Review upcoming scholarship deadlines by date |
+
+#### Academic tools and services
+
+| Figure | What to look for |
+| --- | --- |
+| [University directory](web/public/docs/figures/universities.webp) | Filter universities by destination |
+| [Professor directory](web/public/docs/figures/professors.webp) | Explore academic profiles and research interests |
+| [Statement of purpose](web/public/docs/figures/sop-draft.webp) | Draft a statement for a selected scholarship |
+| [Writing review](web/public/docs/figures/sop-revision.webp) | Compare a passage with its suggested revision |
+| [Mentorship sessions](web/public/docs/figures/mentor-sessions.webp) | View incoming session requests as a mentor |
+| [Membership plans](web/public/docs/figures/subscription.webp) | Compare subscription options |
+| [Checkout](web/public/docs/figures/checkout.webp) | Review the order total and payment choices |
 
 ### DFD Level 0: Context Diagram
 This diagram represents the boundary of the system and its interactions with external entities.
