@@ -2,8 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import figures from './figures.json';
 import {
   GraduationCap,
   ChevronRight,
@@ -140,44 +138,6 @@ export default function DocsPage() {
               <span className="font-semibold text-[#222222]">Backend API:</span> Django + Django REST Framework with Firebase Authentication and AI/NLP services.
             </li>
           </ul>
-        </div>
-      ),
-    },
-    {
-      id: 'system-figures',
-      title: 'System Diagrams & Screenshots',
-      icon: Network,
-      content: (
-        <div className="space-y-6 text-sm text-slate-600">
-          <p>The diagrams show the web application and selected data relationships. Screenshots illustrate the submission version. Listings, scores, prices and available services may change. Select a figure to open it at full size.</p>
-          {Object.entries(figures).map(([group, items]) => (
-            <section key={group}>
-              <h3 className="mb-3 font-semibold text-slate-900">{group}</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {items.map(({ file, title, description, width, height }) => (
-                  <a
-                    key={file}
-                    href={`/docs/figures/${file}.webp`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-xl border border-slate-200 p-3 hover:border-teal-600 focus-visible:outline-teal-700"
-                  >
-                    <Image
-                      src={`/docs/figures/${file}.webp`}
-                      alt={description}
-                      width={width}
-                      height={height}
-                      unoptimized
-                      className="h-44 w-full object-contain"
-                    />
-                    <span className="mt-3 flex items-center gap-2 font-semibold text-teal-800">
-                      {title}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </a>
-                ))}
-              </div>
-            </section>
-          ))}
         </div>
       ),
     },

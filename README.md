@@ -82,16 +82,16 @@ The backend provides interactive API documentation powered by `drf-spectacular`.
 
 ### Core Diagrams
 
-[Open the illustrated guide with all diagrams and screenshots](DOCUMENTATION.md#system-diagrams-and-screenshots)
+[View the system diagrams in the documentation](DOCUMENTATION.md#system-diagrams)
 
 | Figure | What to look for |
 | --- | --- |
-| [Web architecture](web/public/docs/figures/architecture.webp) | How the Next.js client connects to Django, MongoDB and external services |
-| [Level 1 data flow](web/public/docs/figures/data-flow.webp) | How profile, scholarship and application data move between services |
-| [Use cases](web/public/docs/figures/use-cases.webp) | Actions available to students, mentors and administrators |
-| [Student activity](web/public/docs/figures/student-activity.webp) | From sign-in and scholarship search to direct or agency applications |
-| [Entity relationships](web/public/docs/figures/entity-relationships.webp) | How users, applications and uploaded documents relate to scholarships |
-| [Domain classes](web/public/docs/figures/classes.webp) | Selected model attributes, methods and associations |
+| [System Architecture](docs/diagrams/architecture.webp) | How the Next.js client connects to Django, MongoDB and external services |
+| [Level 1 Data Flow Diagram](docs/diagrams/data-flow.webp) | How profile, scholarship and application data move between services |
+| [UML Use Case Diagram](docs/diagrams/use-cases.webp) | Actions available to students, mentors and administrators |
+| [UML Activity Diagram](docs/diagrams/student-activity.webp) | From sign-in and scholarship search to direct or agency applications |
+| [Entity-Relationship Diagram (ERD)](docs/diagrams/entity-relationships.webp) | How users, applications and uploaded documents relate to scholarships |
+| [UML Class Diagram](docs/diagrams/classes.webp) | Selected model attributes, methods and associations |
 
 [Agile development workflow](backend/docs/diagrams/01_sdlc_agile.png)
 
