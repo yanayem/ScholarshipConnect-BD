@@ -28,10 +28,18 @@ from .client import BackendAPIError, ScholarshipBackendClient  # noqa: E402
 from .config import (  # noqa: E402
     DEFAULT_LIMIT,
     MAX_RESULT_LIMIT,
+    MCP_ALLOWED_ORIGINS,
+    MCP_HTTP_HOST,
+    MCP_HTTP_PORT,
+    MCP_RATE_LIMIT_REQUESTS,
+    MCP_RATE_LIMIT_WINDOW_SECONDS,
+    MCP_READ_ONLY,
     MCP_REMOTE_AUTH_TOKEN,
     MCP_REMOTE_ENABLED,
     MCP_TRANSPORT,
+    REQUEST_TIMEOUT_SECONDS,
 )
+from .security import MCPStreamableHTTPSecurityMiddleware, SlidingWindowRateLimiter  # noqa: E402
 
 mcp = MCPServer("ScholarshipConnect-BD")
 _default_client = ScholarshipBackendClient()
@@ -404,6 +412,34 @@ def personalized_matching_prompt(
     )
 
 
+def create_secured_http_app(
+    auth_token: Optional[str] = None,
+    allowed_origins: Optional[List[str]] = None,
+    rate_limit_requests: Optional[int] = None,
+    rate_limit_window: Optional[int] = None,
+    timeout_seconds: Optional[float] = None,
+    read_only: Optional[bool] = None,
+):
+    """Build the Streamable HTTP ASGI app wrapped with security middleware."""
+    token = MCP_REMOTE_AUTH_TOKEN if auth_token is None else auth_token
+    if not token:
+        raise RuntimeError(
+            "MCP_REMOTE_AUTH_TOKEN must be set to create the Streamable HTTP app."
+        )
+    limiter = SlidingWindowRateLimiter(
+        max_requests=rate_limit_requests if rate_limit_requests is not None else MCP_RATE_LIMIT_REQUESTS,
+        window_seconds=rate_limit_window if rate_limit_window is not None else MCP_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    return MCPStreamableHTTPSecurityMiddleware(
+        mcp.streamable_http_app(),
+        auth_token=token,
+        allowed_origins=MCP_ALLOWED_ORIGINS if allowed_origins is None else allowed_origins,
+        rate_limiter=limiter,
+        timeout_seconds=REQUEST_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds,
+        read_only=MCP_READ_ONLY if read_only is None else read_only,
+    )
+
+
 def main() -> None:
     if MCP_TRANSPORT == "streamable-http":
         if not (MCP_REMOTE_ENABLED and MCP_REMOTE_AUTH_TOKEN):
@@ -411,7 +447,13 @@ def main() -> None:
                 "Remote streamable-http transport is disabled by default. "
                 "Set MCP_REMOTE_ENABLED=true and MCP_REMOTE_AUTH_TOKEN to enable."
             )
-        mcp.run(transport="streamable-http")
+        import uvicorn
+
+        uvicorn.run(
+            create_secured_http_app(),
+            host=MCP_HTTP_HOST,
+            port=MCP_HTTP_PORT,
+        )
     else:
         mcp.run(transport="stdio")
 

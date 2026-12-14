@@ -91,16 +91,24 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/3.2/ref/settings/#databases
-DATABASES = {
-    'default': {
-        'ENGINE': 'djongo',
-        'NAME': env('DATABASE_NAME', default='scholarship_db'),
-        'ENFORCE_SCHEMA': False,
-        'CLIENT': {
-            'host': env('MONGODB_URI'),
+if env.bool('USE_SQLITE_FOR_TESTS', default=False):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': ':memory:',
         }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'djongo',
+            'NAME': env('DATABASE_NAME', default='scholarship_db'),
+            'ENFORCE_SCHEMA': False,
+            'CLIENT': {
+                'host': env('MONGODB_URI'),
+            }
+        }
+    }
 
 # CORS Configuration
 CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=True)
@@ -228,6 +236,12 @@ if USE_CLOUDINARY and CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINAR
 else:
     DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
 
-# Stripe Configuration
+# Stripe & Payment Configuration
 STRIPE_PUBLISHABLE_KEY = env('STRIPE_PUBLISHABLE_KEY', default='')
 STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
+STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
+ALLOW_MOCK_PAYMENTS = env.bool('ALLOW_MOCK_PAYMENTS', default=False)
+
+SSLCOMMERZ_STORE_ID = env('SSLCOMMERZ_STORE_ID', default='')
+SSLCOMMERZ_STORE_PASS = env('SSLCOMMERZ_STORE_PASS', default='')
+SSLCOMMERZ_SANDBOX = env.bool('SSLCOMMERZ_SANDBOX', default=True)

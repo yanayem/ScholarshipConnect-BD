@@ -123,19 +123,19 @@ export default function DocsPage() {
       title: 'System Architecture',
       icon: Network,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             ScholarshipConnect-BD uses a decoupled three-tier architecture:
           </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-slate-300">
+          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>
-              <span className="font-semibold text-white">Web Client:</span> Next.js (App Router, TypeScript, Tailwind CSS) deployed on Vercel.
+              <span className="font-semibold text-[#222222]">Web Client:</span> Next.js (App Router, TypeScript, Tailwind CSS) deployed on Vercel.
             </li>
             <li>
-              <span className="font-semibold text-white">Mobile Client:</span> React Native / Expo Router (Android & iOS) with offline caching.
+              <span className="font-semibold text-[#222222]">Mobile Client:</span> React Native / Expo Router (Android & iOS) with offline caching.
             </li>
             <li>
-              <span className="font-semibold text-white">Backend API:</span> Django + Django REST Framework with Firebase Authentication and AI/NLP services.
+              <span className="font-semibold text-[#222222]">Backend API:</span> Django + Django REST Framework with Firebase Authentication and AI/NLP services.
             </li>
           </ul>
         </div>
@@ -146,7 +146,7 @@ export default function DocsPage() {
       title: 'AI & NLP Pipeline',
       icon: Cpu,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             Our AI pipeline powers personalized scholarship matching, SOP generation/review, CV analysis, and conversational guidance:
           </p>
@@ -163,7 +163,7 @@ export default function DocsPage() {
       title: 'Data Lifecycle',
       icon: Database,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             Scholarship data is aggregated from curated admin entries and live public feeds (Opportunities Corners, Scholars4Dev, ScholarshipRoar, Grudged), deduplicated by title, and cached for fast mobile/web rendering.
           </p>
@@ -175,7 +175,7 @@ export default function DocsPage() {
       title: 'Evaluation & Benchmarks',
       icon: BarChart3,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             Key quality metrics tracked across the platform:
           </p>
@@ -192,7 +192,7 @@ export default function DocsPage() {
       title: 'Security & Privacy',
       icon: ShieldCheck,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             Authentication is handled via Firebase ID token verification on the Django backend. Admin portals enforce role-based access (`ADMIN_EMAILS` / `is_staff`) and secondary security verification.
           </p>
@@ -205,30 +205,30 @@ export default function DocsPage() {
       icon: Code2,
       content: (
         <div className="space-y-4">
-          <p className="text-sm text-slate-300">
-            Production prompts organized by category (<span className="text-sky-400 font-semibold">P01 – P10</span>) used across ScholarConnect AI:
+          <p className="text-sm text-slate-600">
+            Production prompts organized by category (<span className="text-[#2A9D8F] font-semibold">P01 – P10</span>) used across ScholarConnect AI:
           </p>
           <div className="grid grid-cols-1 gap-3">
             {PROMPT_LIBRARY.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-2"
+                className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-sm"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="px-2 py-0.5 text-xs font-bold rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                    <span className="px-2 py-0.5 text-xs font-bold rounded bg-[#E6F7F5] text-[#2A9D8F] border border-[#2A9D8F]/25">
                       {item.id}
                     </span>
-                    <h4 className="text-sm font-semibold text-white">{item.category}</h4>
+                    <h4 className="text-sm font-semibold text-[#222222]">{item.category}</h4>
                   </div>
                   <button
                     onClick={() => handleCopy(item.id, item.prompt)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
                   >
                     {copiedId === item.id ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-400">Copied</span>
+                        <Check className="w-3.5 h-3.5 text-[#2A9D8F]" />
+                        <span className="text-[#2A9D8F]">Copied</span>
                       </>
                     ) : (
                       <>
@@ -238,8 +238,8 @@ export default function DocsPage() {
                     )}
                   </button>
                 </div>
-                <p className="text-xs text-slate-400">{item.description}</p>
-                <pre className="text-xs text-slate-200 bg-slate-950/80 border border-slate-800/80 rounded-lg p-3 whitespace-pre-wrap font-mono leading-relaxed">
+                <p className="text-xs text-slate-500">{item.description}</p>
+                <pre className="text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-lg p-3 whitespace-pre-wrap font-mono leading-relaxed">
                   {item.prompt}
                 </pre>
               </div>
@@ -253,7 +253,7 @@ export default function DocsPage() {
       title: 'Team & Social Impact',
       icon: Users,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             Built to democratize global higher-education access for Bangladeshi students by combining verified scholarship discovery, AI application support, and peer mentorship in one platform.
           </p>
@@ -265,14 +265,14 @@ export default function DocsPage() {
       title: 'Source Code & Live Demo',
       icon: ExternalLink,
       content: (
-        <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
             Repository:{' '}
             <a
               href="https://github.com/yanayem/ScholarshipConnect-BD"
               target="_blank"
               rel="noreferrer"
-              className="text-sky-400 hover:underline"
+              className="text-[#2A9D8F] font-medium hover:underline"
             >
               github.com/yanayem/ScholarshipConnect-BD
             </a>
@@ -283,36 +283,36 @@ export default function DocsPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-slate-100">
+    <div className="min-h-screen bg-[#F8F2E7] text-[#222222]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         {/* Top Bar */}
-        <div className="flex items-center justify-between pb-6 border-b border-slate-800/80">
+        <div className="flex items-center justify-between pb-6 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <Link
               href="/home"
-              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
+              className="p-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-[#2A9D8F] hover:border-[#2A9D8F]/40 transition shadow-sm"
               aria-label="Back to Home"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div className="flex items-center gap-2.5">
-              <GraduationCap className="w-6 h-6 text-sky-400" />
-              <span className="text-lg font-bold tracking-tight text-white">
+              <GraduationCap className="w-6 h-6 text-[#2A9D8F]" />
+              <span className="text-lg font-bold tracking-tight text-[#222222]">
                 ScholarConnect AI
               </span>
             </div>
           </div>
-          <span className="text-xs font-medium text-slate-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
+          <span className="text-xs font-medium text-[#2A9D8F] bg-[#E6F7F5] px-3 py-1 rounded-full border border-[#2A9D8F]/25">
             Technical Docs
           </span>
         </div>
 
         {/* Hero */}
         <div className="py-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#222222] tracking-tight">
             AI-Powered Scholarship Decision Support
           </h1>
-          <p className="text-sm sm:text-base text-slate-400 mt-2">
+          <p className="text-sm sm:text-base text-slate-600 mt-2">
             Technical Architecture &amp; Project Documentation
           </p>
 
@@ -320,19 +320,19 @@ export default function DocsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
             <button
               onClick={() => setOpenSection('ai-nlp-pipeline')}
-              className="py-3 px-4 rounded-xl bg-[#131C31] border border-slate-800 hover:border-sky-500/40 text-sky-400 text-sm font-medium transition text-center"
+              className="py-3 px-4 rounded-xl bg-white border border-slate-200 hover:border-[#2A9D8F]/50 hover:bg-[#E6F7F5]/50 text-[#2A9D8F] text-sm font-semibold transition text-center shadow-sm"
             >
               AI Models
             </button>
             <button
               onClick={() => setOpenSection('data-lifecycle')}
-              className="py-3 px-4 rounded-xl bg-[#131C31] border border-slate-800 hover:border-sky-500/40 text-sky-400 text-sm font-medium transition text-center"
+              className="py-3 px-4 rounded-xl bg-white border border-slate-200 hover:border-[#2A9D8F]/50 hover:bg-[#E6F7F5]/50 text-[#2A9D8F] text-sm font-semibold transition text-center shadow-sm"
             >
               Data Pipeline
             </button>
             <button
               onClick={() => setOpenSection('evaluation-benchmarks')}
-              className="py-3 px-4 rounded-xl bg-[#131C31] border border-slate-800 hover:border-sky-500/40 text-sky-400 text-sm font-medium transition text-center"
+              className="py-3 px-4 rounded-xl bg-white border border-slate-200 hover:border-[#2A9D8F]/50 hover:bg-[#E6F7F5]/50 text-[#2A9D8F] text-sm font-semibold transition text-center shadow-sm"
             >
               Evaluation
             </button>
@@ -340,7 +340,7 @@ export default function DocsPage() {
         </div>
 
         {/* Accordion Sections */}
-        <div className="divide-y divide-slate-800/70 border-t border-b border-slate-800/70">
+        <div className="divide-y divide-slate-200 border-t border-b border-slate-200 bg-white rounded-xl px-4 sm:px-6 shadow-sm">
           {sections.map((section) => {
             const Icon = section.icon;
             const isOpen = openSection === section.id;
@@ -348,18 +348,18 @@ export default function DocsPage() {
               <div key={section.id} className="py-1">
                 <button
                   onClick={() => toggleSection(section.id)}
-                  className="w-full flex items-center justify-between py-4 px-2 text-left hover:bg-slate-900/40 rounded-lg transition"
+                  className="w-full flex items-center justify-between py-4 px-2 text-left hover:bg-[#F8F2E7]/60 rounded-lg transition"
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className="w-4 h-4 text-sky-400 shrink-0" />
-                    <span className="text-sm sm:text-base font-medium text-slate-200">
+                    <Icon className="w-4 h-4 text-[#2A9D8F] shrink-0" />
+                    <span className="text-sm sm:text-base font-semibold text-[#222222]">
                       {section.title}
                     </span>
                   </div>
                   {isOpen ? (
-                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ChevronDown className="w-4 h-4 text-[#2A9D8F] shrink-0" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                   )}
                 </button>
                 {isOpen && <div className="px-2 pb-5 pt-1">{section.content}</div>}
