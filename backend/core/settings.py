@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'ai_assistant',
     'community',
     'payments',
+    'webhooks',
 ]
 
 MIDDLEWARE = [
