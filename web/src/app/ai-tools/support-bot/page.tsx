@@ -36,7 +36,7 @@ export default function SupportBotPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([
-    { id: '1', text: 'Welcome to ScholarAI Support. I am here to assist with your applications, SOPs, and scholarship queries. How can I help you today?', isUser: false, time: 'System' }
+    { id: '1', text: 'Hi! কী নিয়ে সাহায্য চান?', isUser: false, time: 'System' }
   ]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,7 +85,7 @@ export default function SupportBotPage() {
           time: new Date(m.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }));
         setMessages([
-          { id: '1', text: 'Welcome to ScholarAI Support. I am here to assist with your applications, SOPs, and scholarship queries. How can I help you today?', isUser: false, time: '' },
+          { id: '1', text: 'Hi! কী নিয়ে সাহায্য চান?', isUser: false, time: '' },
           ...formattedMessages
         ]);
       }
@@ -175,13 +175,8 @@ export default function SupportBotPage() {
     setInputText('');
     setLoading(true);
 
-    const history = messages
-        .filter(m => m.text && !m.text.includes('temporarily') && !m.text.includes('Connection Error') && !m.text.includes('refreshing') && !m.text.includes('experiencing high demand'))
-        .slice(-6)
-        .map(m => m.text);
-
     try {
-        const res = await apiService.aiLiveSupport(userMsgText, history);
+        const res = await apiService.aiLiveSupport(userMsgText);
         if (res.ok && res.data?.response) {
             const realUserMsgId = res.data.user_msg_id ? res.data.user_msg_id.toString() : tempUserMsgId;
             const realAiMsgId = res.data.ai_msg_id ? res.data.ai_msg_id.toString() : `temp-${Date.now() + 1}`;
@@ -239,7 +234,7 @@ export default function SupportBotPage() {
               <h1 className="text-lg font-black text-foreground tracking-tight leading-none">ScholarAI Support</h1>
               <div className="flex items-center gap-1.5 mt-1">
                 <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                <p className="text-[10px] font-bold text-primary uppercase tracking-widest">Live Assistant</p>
+                <p className="text-[10px] font-bold text-primary uppercase tracking-widest">AI assistant</p>
               </div>
             </div>
           </div>
@@ -263,7 +258,7 @@ export default function SupportBotPage() {
             <div className="flex justify-center mb-8">
                <div className="bg-primary-light/50 border border-primary/10 px-6 py-2 rounded-full flex items-center gap-2">
                   <Zap size={14} className="text-primary fill-primary" />
-                  <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Context-Aware AI Training Active</span>
+                  <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">বাংলা · Banglish · English</span>
                </div>
             </div>
 
@@ -373,7 +368,7 @@ export default function SupportBotPage() {
                        <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce [animation-delay:0.2s]"></span>
                        <span className="w-1.5 h-1.5 bg-primary/80 rounded-full animate-bounce [animation-delay:0.4s]"></span>
                     </div>
-                    <span className="text-[10px] font-black text-primary uppercase tracking-widest">AI is matching criteria...</span>
+                    <span className="text-[10px] font-black text-primary uppercase tracking-widest">Replying…</span>
                  </div>
               </div>
             )}
@@ -407,6 +402,7 @@ export default function SupportBotPage() {
 
                    <input
                      type="text"
+                     maxLength={4000}
                      placeholder={editingMessageId ? "Edit message..." : "Ask about MEXT, Commonwealth, or your SOP..."}
                      className="flex-1 bg-transparent border-none py-3 px-2 text-sm outline-none text-foreground placeholder:text-gray-400 font-medium"
                      value={inputText}
@@ -435,7 +431,7 @@ export default function SupportBotPage() {
 
         {/* Small Disclaimer */}
         <p className="text-[9px] text-center text-text-secondary/50 mt-4 font-bold uppercase tracking-widest">
-           ScholarAI can provide outdated info. Always check official embassy websites for deadline accuracy.
+           Check dates and eligibility on the scholarship provider’s official site.
         </p>
       </main>
 

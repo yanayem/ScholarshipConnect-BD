@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import ConsoleAnalytics from '@/components/ConsoleAnalytics';
 import React, { useState, useEffect } from 'react';
 
 import { apiService } from '@/lib/api';
@@ -82,8 +83,8 @@ export default function AdminDashboard() {
         if (adminStatsRes.ok && adminStatsRes.data) {
           setStats({
             total: adminStatsRes.data.total_scholarships ?? scholarData.length,
-            active: scholarData.filter((s: any) => s.status === 'active' || !s.status).length,
-            pending: scholarData.filter((s: any) => s.status === 'pending').length,
+            active: adminStatsRes.data.active_scholarships ?? scholarData.filter((s: any) => s.status === 'active' || !s.status).length,
+            pending: adminStatsRes.data.pending_scholarships ?? scholarData.filter((s: any) => s.status === 'pending').length,
             users: adminStatsRes.data.total_users ?? 0,
             apps: adminStatsRes.data.total_applications ?? appsData.length,
             popularCountries: adminStatsRes.data.popular_countries || []
@@ -198,6 +199,7 @@ export default function AdminDashboard() {
             ))}
           </div>
 
+          <ConsoleAnalytics compact />
           <div className="grid lg:grid-cols-3 gap-16">
             {/* Recent System Activity Logs */}
             <div className="lg:col-span-2 space-y-12">

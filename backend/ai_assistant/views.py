@@ -232,10 +232,17 @@ class AILiveSupportView(APIView):
     )
     def post(self, request):
         message = request.data.get('message')
-        history = request.data.get('history', [])
-        if not message:
-            return Response({'error': 'Message is required'}, status=status.HTTP_400_BAD_REQUEST)
-        
+        if not isinstance(message, str) or not message.strip() or len(message) > 4000:
+            return Response({'error': 'Enter 1–4000 characters.'}, status=400)
+        message = message.strip()
+        recent = AIChatMessage.objects.filter(
+            user=request.user, created_at__gte=timezone.now() - timedelta(hours=2)
+        ).order_by('-created_at')[:6]
+        history = [
+            {'role': 'student' if row.is_user else 'assistant', 'text': row.message[:600]}
+            for row in reversed(list(recent))
+        ]
+
         # Cleanup messages older than 30 days for this user from database
         cutoff = timezone.now() - timedelta(days=30)
         AIChatMessage.objects.filter(user=request.user, created_at__lt=cutoff).delete()
@@ -244,19 +251,10 @@ class AILiveSupportView(APIView):
         user_msg = AIChatMessage.objects.create(user=request.user, message=message, is_user=True)
         
         try:
-            from acquisition.retrieval import grounded, cited_answer
-            active_scholarships = list(Scholarship.objects.filter(status='active'))
-            context_block, citations = grounded(message, active_scholarships)
+            result, citations = AIService.live_support(
+                message, history, lambda: list(Scholarship.objects.filter(status='active'))
+            )
 
-            grounded_message = (
-                f"{context_block}\n\n"
-                "INSTRUCTION: Answer the user's question using ONLY the verified records above for scholarship-specific facts. "
-                "Cite sources using [1], [2], etc. If a detail is not in the records, say it is unverified.\n\n"
-                f"USER QUESTION: {message}"
-            ) if context_block else "No matching records. Do not claim any scholarship-specific facts. Provide general guidance only.\\n" + message
-
-            result = cited_answer(message, AIService.live_support(grounded_message, history), citations)
-            
             # Save AI response
             ai_msg = AIChatMessage.objects.create(user=request.user, message=result, is_user=False)
 

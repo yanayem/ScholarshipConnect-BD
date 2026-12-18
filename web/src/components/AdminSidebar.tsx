@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
+  ChartColumn,
   GraduationCap,
   FileText,
   Users,
@@ -22,7 +23,7 @@ const ADMIN_NAV = [
   // { name: 'Mentors', href: '/admin/mentors', icon: UserCheck },
   // { name: 'Broadcast', href: '/admin/broadcast', icon: Radio },
   // { name: 'Moderation', href: '/admin/moderation', icon: ShieldCheck },
-  // { name: 'Analytics', href: '/admin/analytics', icon: Activity },
+  { name: 'Analytics', href: '/admin/analytics', icon: ChartColumn },
   // { name: 'Logs', href: '/admin/logs', icon: History },
   // { name: 'Settings', href: '/admin/settings', icon: Settings },
 ];

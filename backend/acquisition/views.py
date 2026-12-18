@@ -18,6 +18,7 @@ from notifications.models import Notification
 from scholarships.models import Scholarship
 from webhooks.security import verify_webhook_signature
 
+from .analytics import ConsoleAnalytics
 from .documents import MAX
 from .llm import PROVIDERS
 from .network import address
@@ -220,6 +221,7 @@ class Stream(APIView):
 
 
 urlpatterns = [
+    path("analytics/", ConsoleAnalytics.as_view()),
     path("", Overview.as_view()),
     path("scheduled/", Schedule.as_view()),
     path("evidence/", Evidence.as_view()),

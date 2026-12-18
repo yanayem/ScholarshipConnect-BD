@@ -456,6 +456,8 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
 
         return Response({
             "total_scholarships": total_scholarships,
+            "active_scholarships": Scholarship.objects.filter(status="active").count(),
+            "pending_scholarships": Scholarship.objects.filter(status="pending").count(),
             "total_users": total_users,
             "total_applications": total_applications,
             "total_mentorships": total_mentorships,

@@ -41,3 +41,15 @@ All eight load `GET /api/acquisition/` with a Firebase bearer token. Refresh rel
 ## Hybrid RAG update
 
 Follow [local E5 and Qdrant setup](docs/RAG_LOCAL.md) to enable semantic search for the four signed-in interfaces above. The same routes now support keyword, semantic and combined matches. A local database probe verified numbered extractive chat responses without hosted credentials.
+
+## Platform analytics for staff
+
+1. Run npm ci in web to install Recharts. Use the local Django, MongoDB and staff login setup above. No new database migration is required for these charts.
+2. Visit http://localhost:3000/admin for the compact daily activity graph. Open **Analytics** in the staff sidebar or **All analytics** to visit http://localhost:3000/admin/analytics.
+3. Select 7, 30, 90 or 365 UTC calendar days including the partial current day. Pick a metric and switch between area, line and bar charts. Hover for exact counts. Use the category buttons below to inspect breakdowns and the refresh icon for a fresh read.
+4. Daily CSV exports all trend columns for the selected range. Print / PDF opens the browser print dialog for the displayed report. Use the links below the charts for the active catalog and relationship graph.
+5. The staff-only endpoint is GET /api/acquisition/analytics/?days=30 with optional &compact=1. The analysis counts existing records created in the interval, grouped by their current attributes. Changes to older records do not count as new events. Completed payment amounts are separated by currency. Retained chat questions exclude deleted messages. AI costs are estimates with incomplete pricing and usage coverage.
+
+[Desktop capture](docs/phase2/platform-analytics.png) · [Mobile capture](docs/phase2/platform-analytics-mobile.png)
+
+Local checks used a test identity and a disposable MongoDB database with actual Django responses. All four API intervals returned 200. Chromium exercised the full analytics page, category buttons, chart modes and a seven-day CSV containing seven data rows. The mobile check used a 390 px viewport. Firebase login, print output, populated payment and AI cost charts, and the complete console shell were not exercised in this browser test.

@@ -2,7 +2,7 @@ import os
 import re
 import logging
 import requests
-from typing import Optional, List
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -366,29 +366,10 @@ class AIService:
         return "ScholarAI system is currently experiencing high demand. Please re-send your question in a few seconds."
 
     @classmethod
-    def live_support(cls, message: str, chat_history: Optional[List[str]] = None) -> str:
-        msg_clean = message.lower().strip()
-        if msg_clean in ['hi', 'hello', 'hey', 'hi there', 'hello there']:
-            return "Hello! I am your ScholarshipConnect Assistant. How can I help you today with scholarships, SOPs, or study abroad queries?"
+    def live_support(cls, message, history, load_records):
+        from .conversation import reply
 
-        clean_history = []
-        if chat_history:
-            error_terms = ['error', 'refreshing', 'unavailable', 'trouble connecting', 'high demand', 'connection issue']
-            for msg in chat_history[-6:]:
-                if isinstance(msg, str) and not any(term in msg.lower() for term in error_terms):
-                    clean_history.append(msg)
-
-        history_str = "\n".join(clean_history[-4:]) if clean_history else ""
-
-        prompt = (
-            "System: You are ScholarAI, an expert scholarship advisor for Bangladeshi students studying abroad (USA, UK, Canada, Europe, Japan, Australia, etc.). "
-            "Provide clear, practical, human-like, and encouraging guidance regarding scholarship requirements, deadlines, SOP writing, and embassy visas. "
-            "Format your text cleanly without raw markdown symbols like ** or * or ### so it looks natural and easy to read.\n\n"
-            f"Previous Conversation Context:\n{history_str}\n\n"
-            f"Student Query: {message}\n"
-            "ScholarAI Response:"
-        )
-        return cls._call_ai(prompt)
+        return reply(message, history, load_records, cls._call_ai)
 
     @classmethod
     def _clean_sop_text(cls, text: str) -> str:
