@@ -70,14 +70,7 @@ export default function BroadcastAdmin() {
   if (authLoading || !user?.is_staff) return null;
 
   return (
-    <div className="min-h-screen bg-background">
-      
-
-      <main className="max-w-4xl mx-auto px-3 sm:px-6 py-6 sm:py-10 lg:py-16">
-        <Link href="/admin" className="inline-flex items-center gap-2 text-slate-500 hover:text-primary mb-8 font-bold text-xs uppercase tracking-widest transition-colors">
-          <ArrowLeft size={16} />
-          Back to Console
-        </Link>
+    <div className="space-y-6">
 
         <div className="bg-white border border-slate-200 rounded-none p-4 sm:p-8 md:p-12 shadow-sm mb-12">
           <div className="flex items-center gap-6 mb-12">
@@ -155,7 +148,6 @@ export default function BroadcastAdmin() {
             ))}
           </div>
         </section>
-      </main>
-    </div>
+      </div>
   );
 }

@@ -259,7 +259,6 @@ export default function SettingsScreen() {
         />
 
         <SectionHeader title="Community" />
-        {/* Mentor options commented out
         <View style={styles.item}>
           <View style={styles.itemLeft}>
             <View style={[styles.iconBox, { backgroundColor: theme.colors.background }]}>
@@ -292,7 +291,6 @@ export default function SettingsScreen() {
                 />
             </>
         )}
-        */}
         <SettingItem
             icon="forum"
             label="My Discussions"

@@ -5,27 +5,30 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
-  ChartColumn,
   GraduationCap,
   FileText,
   Users,
+  UserCheck,
+  Radio,
+  ShieldCheck,
   Activity,
+  History,
+  Settings,
   Menu,
   X
 } from 'lucide-react';
 
 const ADMIN_NAV = [
   { name: 'Console', href: '/admin', icon: LayoutDashboard },
-  { name: 'Data operations', href: '/admin/data/acquisition', icon: Activity },
   { name: 'Scholarships', href: '/admin/scholarships', icon: GraduationCap },
   { name: 'Applications', href: '/admin/applications', icon: FileText },
   { name: 'Users', href: '/admin/users', icon: Users },
-  // { name: 'Mentors', href: '/admin/mentors', icon: UserCheck },
-  // { name: 'Broadcast', href: '/admin/broadcast', icon: Radio },
-  // { name: 'Moderation', href: '/admin/moderation', icon: ShieldCheck },
-  { name: 'Analytics', href: '/admin/analytics', icon: ChartColumn },
-  // { name: 'Logs', href: '/admin/logs', icon: History },
-  // { name: 'Settings', href: '/admin/settings', icon: Settings },
+  { name: 'Mentors', href: '/admin/mentors', icon: UserCheck },
+  { name: 'Broadcast', href: '/admin/broadcast', icon: Radio },
+  { name: 'Moderation', href: '/admin/moderation', icon: ShieldCheck },
+  { name: 'Analytics', href: '/admin/analytics', icon: Activity },
+  { name: 'Logs', href: '/admin/logs', icon: History },
+  { name: 'Settings', href: '/admin/settings', icon: Settings },
 ];
 
 export default function AdminSidebar() {
