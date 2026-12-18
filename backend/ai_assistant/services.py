@@ -349,30 +349,19 @@ def _call_gemini(prompt: str) -> Optional[str]:
 class AIService:
     @classmethod
     def _call_ai(cls, prompt: str) -> str:
-        # Step 1: Groq AI (Multi-key + Multi-model) - Extremely fast & high performance
-        result = _call_groq(prompt)
-        if result:
-            return re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL).strip()
-
-        # Step 2: Gemini AI (Multi-key + Multi-model + REST)
-        result = _call_gemini(prompt)
-        if result:
-            return re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL).strip()
-
-        # Step 3: OpenRouter (if OPENROUTER_API_KEY configured)
-        result = _call_openrouter(prompt)
-        if result:
-            return re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL).strip()
-
-        # # Step 4: xAI Grok (if XAI_API_KEY / XAI_GROK_API_KEY configured)
-        # result = _call_xai(prompt)
-        # if result:
-        #     return re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL).strip()
-        #
-        # # Step 5: Public Free Fallback (Pollinations AI - No Key Needed)
-        # result = _call_pollinations(prompt)
-        # if result:
-        #     return re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL).strip()
+        import time
+        from .monitoring import record_ai_metric
+        for provider, call in (("groq", _call_groq), ("gemini", _call_gemini), ("openrouter", _call_openrouter)):
+            if not any(os.getenv(provider.upper() + "_API_KEY" + suffix) for suffix in ("", "_2", "_3", "_4", "_5")):
+                continue
+            start = time.monotonic()
+            result = None
+            try:
+                result = call(prompt)
+            finally:
+                record_ai_metric(provider, "provider fallback", (time.monotonic() - start) * 1000, success=bool(result))
+            if result:
+                return re.sub(r'<think>.*?</think>', '', result, flags=re.DOTALL).strip()
 
         return "ScholarAI system is currently experiencing high demand. Please re-send your question in a few seconds."
 

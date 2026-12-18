@@ -1,0 +1,125 @@
+{
+  "id": "ScholarCollect05",
+  "name": "05 - Registered scholarship acquisition",
+  "nodes": [
+    {
+      "name": "Every six hours",
+      "id": "scheduleTrigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Run now",
+      "id": "manualTrigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Sign request",
+      "id": "code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst key = $env.ACQUISITION_SIGNING_SECRET;\nif (!key) throw new Error(\"Missing acquisition signing secret\");\nconst timestamp = Math.floor(Date.now()/1000).toString();\nconst body = JSON.stringify({event: 'collect', nonce: crypto.randomBytes(16).toString('hex')});\nconst signature = 'v1=' + crypto.createHmac('sha256',key).update(timestamp + '.' + body).digest('hex');\nreturn [{json: {timestamp,body,signature}}];"
+      }
+    },
+    {
+      "name": "Collect registered sources",
+      "id": "httpRequest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SCHOLARCONNECT_API_URL}}/acquisition/scheduled/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Webhook-Timestamp",
+              "value": "={{$json.timestamp}}"
+            },
+            {
+              "name": "X-Webhook-Signature",
+              "value": "={{$json.signature}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{$json.body}}",
+        "options": {
+          "timeout": 240000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every six hours": {
+      "main": [
+        [
+          {
+            "node": "Sign request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Sign request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign request": {
+      "main": [
+        [
+          {
+            "node": "Collect registered sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Dhaka",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

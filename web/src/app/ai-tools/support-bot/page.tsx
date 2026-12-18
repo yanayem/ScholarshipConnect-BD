@@ -8,9 +8,7 @@ import {
   Send,
   Loader2,
   ChevronLeft,
-  Sparkles,
   MessageSquare,
-  Info,
   History,
   Trash2,
   CheckCheck,
@@ -23,7 +21,10 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
+import {Citations} from '@/components/Evidence';
+import type {Citation} from '@/lib/operations';
 interface Message {
+  citations?: Citation[];
   id: string;
   text: string;
   isUser: boolean;
@@ -46,12 +47,6 @@ export default function SupportBotPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      loadHistory();
-    }
-  }, [authLoading, user]);
-
-  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -62,9 +57,13 @@ export default function SupportBotPage() {
     return () => window.removeEventListener('click', handleOutsideClick);
   }, []);
 
+  useEffect(() => {
+    if (authLoading || !user) return;
+    let cancelled = false;
+    type HistoryRow = { id?:string|number; created_at?:string; message:string; is_user:boolean };
   const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-  const isWithin30Days = (m: any) => {
+  const isWithin30Days = (m: HistoryRow) => {
     if (!m) return false;
     if (m.created_at) {
       const time = new Date(m.created_at).getTime();
@@ -74,12 +73,12 @@ export default function SupportBotPage() {
   };
 
   const loadHistory = async () => {
-    setHistoryLoading(true);
+
     try {
       const res = await apiService.getAIChatHistory();
-      if (res.ok && res.data && res.data.length > 0) {
+      if (!cancelled && res.ok && res.data && res.data.length > 0) {
         const validHistory = res.data.filter(isWithin30Days);
-        const formattedMessages = validHistory.map((m: any, index: number) => ({
+        const formattedMessages = validHistory.map((m: HistoryRow, index: number) => ({
           id: m.id ? m.id.toString() : `history-${index}`,
           text: m.message,
           isUser: m.is_user,
@@ -93,9 +92,13 @@ export default function SupportBotPage() {
     } catch (error) {
       console.error('[SupportBot] History Sync Error:', error);
     } finally {
-      setHistoryLoading(false);
+      if (!cancelled) setHistoryLoading(false);
     }
   };
+
+    void loadHistory();
+    return () => { cancelled = true; };
+  }, [authLoading, user]);
 
   const startEdit = (msg: Message) => {
     setEditingMessageId(msg.id);
@@ -113,7 +116,7 @@ export default function SupportBotPage() {
     const index = messages.findIndex(m => m.id === msg.id);
     if (index === -1) return;
 
-    let idsToRemove = [msg.id];
+    const idsToRemove = [msg.id];
     // If a user message is deleted, also delete its corresponding AI answer following it
     if (msg.isUser && index + 1 < messages.length && !messages[index + 1].isUser) {
       idsToRemove.push(messages[index + 1].id);
@@ -188,6 +191,7 @@ export default function SupportBotPage() {
               return [...updatedPrev, {
                 id: realAiMsgId,
                 text: res.data.response,
+                citations: res.data.citations,
                 isUser: false,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               }];
@@ -204,7 +208,7 @@ export default function SupportBotPage() {
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             }]);
         }
-    } catch (err) {
+    } catch {
         setMessages(prev => [...prev, {
             id: Date.now().toString(),
             text: 'Connection Error: Could not reach the server. Please check your internet connection.',
@@ -340,6 +344,7 @@ export default function SupportBotPage() {
                           : 'bg-white text-foreground border-black/5'
                         }`}>
                            {msg.text}
+                           {msg.citations && <Citations items={msg.citations} />}
                         </div>
 
                         {/* Meta under bubble */}

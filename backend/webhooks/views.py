@@ -28,6 +28,14 @@ class WebhookEndpointListCreateView(views.APIView):
         return Response(data)
 
     def post(self, request):
+        if "toggle" in request.data:
+            try:
+                endpoint = WebhookEndpoint.objects.get(pk=int(request.data["toggle"]))
+            except (WebhookEndpoint.DoesNotExist, ValueError, TypeError):
+                return Response({"error": "Unknown endpoint"}, status=404)
+            endpoint.is_active = not endpoint.is_active
+            endpoint.save(update_fields=["is_active"])
+            return Response({"is_active": endpoint.is_active})
         url = request.data.get("url", "")
         try:
             validate_outbound_url(url)

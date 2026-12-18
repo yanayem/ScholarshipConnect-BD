@@ -38,6 +38,10 @@ class ScholarshipBackendClient:
         except httpx.HTTPError as exc:
             raise BackendAPIError(f"Backend HTTP error: {exc.__class__.__name__}") from exc
 
+    def quality_summary(self) -> Dict[str, int]:
+        data = self._get("acquisition/summary/")
+        return {key: int(data[key]) for key in ("active", "missing_deadline", "missing_link")}
+
     def list_scholarships(self, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         data = self._get("scholarships/", params=params)
         if isinstance(data, list):

@@ -14,6 +14,8 @@ services:
       - TZ=${GENERIC_TIMEZONE:-Asia/Dhaka}
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=168
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      - ACQUISITION_SIGNING_SECRET=${ACQUISITION_SIGNING_SECRET:-}
       - SCHOLARCONNECT_API_URL=${SCHOLARCONNECT_API_URL:-http://host.docker.internal:8000/api}
     volumes:
       - n8n_data:/home/node/.n8n

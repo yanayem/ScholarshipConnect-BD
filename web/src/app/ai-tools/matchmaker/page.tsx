@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiService } from '@/lib/api';
 import { Recommendation } from '@/types';
+import Evidence from '@/components/Evidence';
 import Header from '@/components/Header';
 import { ArrowLeft, MapPin, GraduationCap, ChevronRight } from 'lucide-react';
 
@@ -18,7 +19,7 @@ export default function MatchmakerPage() {
       try {
         const res = await apiService.getScholarshipMatches();
         if (res.ok && res.data) {
-          const recs = (res.data as any).recommendations || (Array.isArray(res.data) ? res.data : []);
+          const recs = (res.data as {recommendations?: Recommendation[]}).recommendations || (Array.isArray(res.data) ? res.data : []);
           setRecommendations(recs as Recommendation[]);
         }
       } catch (e) {
@@ -82,6 +83,7 @@ export default function MatchmakerPage() {
                       <h2 className="text-base font-semibold text-slate-900 group-hover:text-primary transition-colors line-clamp-1">
                         {item.scholarship.title}
                       </h2>
+                      <Evidence id={item.scholarship.id} initial={item.scholarship.title} />
 
                       {item.scholarship.provider && (
                         <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">

@@ -75,7 +75,7 @@ def deliver_single_webhook(
             "X-Idempotency-Key": key,
         }
         try:
-            resp = requests.post(endpoint.url, data=body_bytes, headers=headers, timeout=5)
+            resp = requests.post(endpoint.url, data=body_bytes, headers=headers, timeout=5, allow_redirects=False)
             delivery.response_status = resp.status_code
             if 200 <= resp.status_code < 300:
                 delivery.status = "DELIVERED"
@@ -103,10 +103,10 @@ def dispatch_webhook_event(event_type: str, payload: Dict[str, Any], idempotency
     if event_type not in SUPPORTED_EVENTS:
         raise ValueError(f"Unsupported webhook event: {event_type}")
 
-    endpoints = WebhookEndpoint.objects.filter(is_active=True)
+    endpoints = WebhookEndpoint.objects.all()
     count = 0
     for ep in endpoints:
-        if not ep.events or event_type in ep.events:
+        if ep.is_active and (not ep.events or event_type in ep.events):
             ep_key = f"{idempotency_key}:{ep.pk}" if idempotency_key else None
             deliver_single_webhook(ep, event_type, payload, idempotency_key=ep_key)
             count += 1

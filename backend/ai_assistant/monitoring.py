@@ -46,6 +46,14 @@ def record_ai_metric(
     }
     with _LOCK:
         _RECORDS.append(entry)
+    from django.conf import settings
+    if settings.DATABASES["default"]["ENGINE"] == "djongo":
+        try:
+            from acquisition.pipeline import database
+            database().acq_metrics.insert_one(entry.copy())
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning("Unable to save provider metric")
     return entry
 
 

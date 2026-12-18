@@ -1,0 +1,12 @@
+beautifulsoup4>=4.13,<5
+scrapy>=2.13,<3
+playwright>=1.55,<2
+pydantic>=2.11,<3
+pypdf>=6.9,<8
+defusedxml>=0.7,<1
+openpyxl>=3.1.5,<4
+reportlab>=4,<6
+rapidfuzz>=3,<4
+charset-normalizer>=3,<4
+python-dateutil>=2.9,<3
+urllib3>=2.5,<3

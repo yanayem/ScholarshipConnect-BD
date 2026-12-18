@@ -198,7 +198,7 @@ The [AI routes](../backend/ai_assistant/urls.py) separate SOP drafting, review, 
 
 ### Optional integrations
 
-- **MCP.** The [server](../mcp_server/server.py) exposes six read tools, two resources and three prompts. Its [HTTP client](../mcp_server/client.py) reads the Django scholarship API. The default transport is stdio. Streamable HTTP requires explicit enablement and a configured token. See [MCP architecture](MCP_ARCHITECTURE.md).
+- **MCP.** The [server](../mcp_server/server.py) exposes seven read tools, two resources and three prompts. Its [HTTP client](../mcp_server/client.py) reads the Django scholarship API. The default transport is stdio. Streamable HTTP requires explicit enablement and a configured token. See [MCP architecture](MCP_ARCHITECTURE.md).
 - **n8n.** The [workflow definitions](../n8n/workflows/) cover feed collection, deadline filtering, a scholarship API health check and alert payload validation. They ship inactive. The health check does not exercise model inference, and payload validation alone does not deliver an alert. See [n8n setup](N8N_SETUP_GUIDE.md).
 
 ## Exports
@@ -280,3 +280,9 @@ The Scrum workflow below uses an eligibility rule change as a running example.
 For a change to an application status or API contract, review the model, serializer, request handler and both clients together. Update the affected diagram and check the documented response against the implementation.
 
 [User manual](../DOCUMENTATION.md) · [API routes](../backend/core/urls.py) · [Retrieval design](RAG_ARCHITECTURE.md) · [MCP security](MCP_SECURITY.md) · [Diagram files](./diagrams/)
+
+## Registered acquisition and evidence search
+
+The [staff console](../FEATURE_ACCESS_GUIDE.md) calls /api/acquisition/ for registered sources, previews, staging, review and operational metrics. [Collectors](../backend/acquisition/collect.py) and the [Scrapy spider](../backend/acquisition/spider.py) feed the same [validation and publication pipeline](../backend/acquisition/pipeline.py). Scheduled collection requires a signed n8n request. Approval inserts a new Scholarship and links its provenance in the same MongoDB database. The legacy discovery and AI import actions remain separate.
+
+[Evidence retrieval](../backend/acquisition/retrieval.py) ranks contextual passages alongside record matches and returns excerpts for the support bot, scholarship search and matchmakers. Optional [E5 and embedded Qdrant](RAG_LOCAL.md) add dense passage retrieval and reciprocal rank fusion. The admin graph follows shared fields on active scholarships. [Verification boundaries](../FEATURE_VERIFICATION_MATRIX.md) distinguish these paths from embedding search and graph databases.

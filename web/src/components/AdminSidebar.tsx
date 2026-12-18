@@ -8,18 +8,14 @@ import {
   GraduationCap,
   FileText,
   Users,
-  UserCheck,
-  Radio,
-  ShieldCheck,
   Activity,
-  History,
-  Settings,
   Menu,
   X
 } from 'lucide-react';
 
 const ADMIN_NAV = [
   { name: 'Console', href: '/admin', icon: LayoutDashboard },
+  { name: 'Data operations', href: '/admin/data/acquisition', icon: Activity },
   { name: 'Scholarships', href: '/admin/scholarships', icon: GraduationCap },
   { name: 'Applications', href: '/admin/applications', icon: FileText },
   { name: 'Users', href: '/admin/users', icon: Users },

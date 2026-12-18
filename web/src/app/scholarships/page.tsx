@@ -7,9 +7,16 @@ import { Scholarship } from '@/types';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Search, MapPin, ArrowRight, GraduationCap, Plus, Sparkles, AlertCircle, X, SlidersHorizontal, RotateCcw, Bot, BookOpen } from 'lucide-react';
+import Evidence from '@/components/Evidence';
 import Header from '@/components/Header';
 import { PageSkeleton } from '@/components/SkeletonLoader';
 
+type Listing = Omit<Scholarship,'deadline'|'min_ielts'> & {
+  deadline?:string|{date?:string;type?:string};
+  min_ielts?:number|string;
+  is_external?:boolean;
+  funding_type?:'Full Funded'|'Partial Funded'|'Self Funded'|'Other';
+};
 function ScholarshipListContent() {
   const searchParams = useSearchParams();
   const countryParam = searchParams.get('country') || '';
@@ -26,11 +33,11 @@ function ScholarshipListContent() {
   const [nlpQuery, setNlpQuery] = useState('');
   const [appliedNlpQuery, setAppliedNlpQuery] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [matchScores, setMatchScores] = useState<Record<number, number>>({});
-  const [showMatchScores, setShowMatchScores] = useState(false);
-  const [profileIncomplete, setProfileIncomplete] = useState(false);
+  const [matchScores] = useState<Record<number, number>>({});
+  const [showMatchScores] = useState(false);
+  const [profileIncomplete] = useState(false);
   const [fundingFilter, setFundingFilter] = useState<'All' | 'Full Funded' | 'Partial Funded' | 'Self Funded' | 'Other'>('All');
-  const [liveScholarships, setLiveScholarships] = useState<any[]>(() => {
+  const [liveScholarships, setLiveScholarships] = useState<Listing[]>(() => {
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem('scbd_live_scholarships_v1');
@@ -59,7 +66,7 @@ function ScholarshipListContent() {
   }, [appliedSearch, activeCategory, selectedCountry, appliedMinCgpa, appliedMinIelts, appliedNlpQuery]);
 
   const { data, error, isLoading, isValidating } = useScholarships(queryParams);
-  const backendScholarships = data?.scholarships || [];
+  const backendScholarships = useMemo(() => data?.scholarships || [], [data]);
 
   useEffect(() => {
     if (backendScholarships.length > 0 && typeof window !== 'undefined') {
@@ -82,7 +89,7 @@ function ScholarshipListContent() {
       .catch(() => {});
   }, []);
 
-  const detectFundingType = (item: any): 'Full Funded' | 'Partial Funded' | 'Self Funded' | 'Other' => {
+  const detectFundingType = (item: Listing): 'Full Funded' | 'Partial Funded' | 'Self Funded' | 'Other' => {
     if (item?.funding_type) return item.funding_type;
     const text = `${item?.amount || ''} ${item?.title || ''} ${item?.description || ''}`.toLowerCase();
     if (text.includes('fully funded') || text.includes('full funded') || text.includes('full-funded') || text.includes('full fund') || text.includes('full tuition') || text.includes('100%')) return 'Full Funded';
@@ -91,7 +98,7 @@ function ScholarshipListContent() {
     return 'Other';
   };
 
-  const extractIelts = (item: any): number | null => {
+  const extractIelts = (item: Listing): number | null => {
     if (item?.min_ielts !== undefined && item?.min_ielts !== null && item?.min_ielts !== '') {
       const n = parseFloat(String(item.min_ielts));
       if (!Number.isNaN(n)) return n;
@@ -119,7 +126,7 @@ function ScholarshipListContent() {
     if (isCgpaInvalid) return [];
 
     const seen = new Set<string>();
-    const combined: any[] = [];
+    const combined: Listing[] = [];
     const hasValidIelts = userIelts !== null && !Number.isNaN(userIelts) && userIelts >= 0 && userIelts <= 9;
 
     for (const s of backendScholarships) {
@@ -184,8 +191,11 @@ function ScholarshipListContent() {
   ) : '');
 
   useEffect(() => {
+    const sync = setTimeout(() => {
     if (countryParam) setSelectedCountry(countryParam);
     if (searchParam) { setSearch(searchParam); setAppliedSearch(searchParam); }
+    }, 0);
+    return () => clearTimeout(sync);
   }, [countryParam, searchParam]);
 
   // Auto-apply IELTS filter with a short debounce so typing works immediately
@@ -218,6 +228,7 @@ function ScholarshipListContent() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
+      <Evidence initial={appliedNlpQuery || appliedSearch} key={appliedNlpQuery || appliedSearch} />
 
       {/* ── Page Header ───────────────────────────────────────────── */}
       <div className="bg-white border-b border-slate-200">

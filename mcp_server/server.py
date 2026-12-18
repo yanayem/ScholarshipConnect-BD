@@ -1,7 +1,7 @@
 """
 ScholarshipConnect-BD MCP Server (FastMCP).
 
-Exposes 6 read-only MCP tools, 2 public resources, and 3 reusable prompt templates
+Exposes 7 read-only MCP tools, 2 public resources, and 3 reusable prompt templates
 for scholarship discovery, eligibility checking, and 100-point IELTS-based matching.
 """
 import os
@@ -94,6 +94,12 @@ def _format_scholarship_summary(s: Dict[str, Any]) -> Dict[str, Any]:
         "deadline": s.get("deadline"),
         "official_link": s.get("official_link"),
     }
+
+
+@mcp.tool()
+def scholarship_data_quality() -> Dict[str, int]:
+    """Count active scholarships and missing deadlines or official links. No private records."""
+    return _default_client.quality_summary()
 
 
 @mcp.tool()

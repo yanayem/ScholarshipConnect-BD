@@ -99,6 +99,7 @@ class MCPServerTests(unittest.TestCase):
         self.assertEqual(
             tool_names,
             {
+                "scholarship_data_quality",
                 "search_scholarships",
                 "get_scholarship_details",
                 "check_eligibility",

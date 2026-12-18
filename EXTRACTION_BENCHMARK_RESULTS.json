@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-14",
+  "fixture": "phase2_tests/fixtures.py",
+  "reference": [
+    {
+      "title": "Delta Fellowship",
+      "provider": "Delta University",
+      "country": "United Kingdom",
+      "level": "Masters",
+      "funding": "Fully Funded",
+      "deadline": "2032-05-01",
+      "ielts": 6.5,
+      "application_url": "https://awards.example/apply-a",
+      "description": "River research"
+    },
+    {
+      "title": "মেঘনা বৃত্তি",
+      "provider": "মেঘনা বিশ্ববিদ্যালয়",
+      "country": "Bangladesh",
+      "level": "Masters",
+      "funding": "Fully Funded",
+      "deadline": "2032-06-02",
+      "ielts": null,
+      "application_url": "https://awards.example/apply-b",
+      "description": "জলবায়ু গবেষণা"
+    }
+  ],
+  "runtime": {
+    "beautifulsoup4": "4.15.0",
+    "scrapy": "2.20.0",
+    "playwright": "1.66.0",
+    "pydantic": "2.14.4",
+    "pypdf": "7.4.0",
+    "openpyxl": "3.1.5",
+    "pymongo": "3.13.0"
+  },
+  "methods": {
+    "beautifulsoup": {
+      "input_count": 2,
+      "valid": 2,
+      "invalid": 0,
+      "success_rate": 1.0,
+      "correct_fields": 18,
+      "checked_fields": 18,
+      "field_accuracy": 1.0,
+      "completeness": 0.472,
+      "acquisition_ms": 2920,
+      "write_ms": 23,
+      "write_stats": {
+        "received": 2,
+        "valid": 2,
+        "warnings": 2
+      },
+      "repeat_duplicates": 2,
+      "repeat_ms": 6,
+      "tokens": 0,
+      "llm_cost_usd": 0,
+      "public": {
+        "url": "https://www.chevening.org/scholarship/bangladesh/",
+        "stats": {
+          "received": 1,
+          "valid": 1,
+          "warnings": 1
+        },
+        "elapsed_ms": 11854,
+        "title": "Chevening in Bangladesh",
+        "hash": "bed743f567037a4c0e888fc89c0f9bf9de562c374acf5132513dc16e942e40a1"
+      }
+    },
+    "scrapy": {
+      "input_count": 2,
+      "valid": 2,
+      "invalid": 0,
+      "success_rate": 1.0,
+      "correct_fields": 18,
+      "checked_fields": 18,
+      "field_accuracy": 1.0,
+      "completeness": 0.472,
+      "acquisition_ms": 4391,
+      "write_ms": 6,
+      "write_stats": {
+        "received": 2,
+        "duplicates": 2
+      },
+      "repeat_duplicates": 2,
+      "repeat_ms": 5,
+      "tokens": 0,
+      "llm_cost_usd": 0,
+      "public": {
+        "url": "https://www.chevening.org/scholarship/bangladesh/",
+        "stats": {
+          "received": 1,
+          "duplicates": 1
+        },
+        "elapsed_ms": 22018,
+        "title": null,
+        "hash": null
+      }
+    },
+    "playwright": {
+      "input_count": 2,
+      "valid": 2,
+      "invalid": 0,
+      "success_rate": 1.0,
+      "correct_fields": 18,
+      "checked_fields": 18,
+      "field_accuracy": 1.0,
+      "completeness": 0.472,
+      "acquisition_ms": 4321,
+      "write_ms": 9,
+      "write_stats": {
+        "received": 2,
+        "duplicates": 2
+      },
+      "repeat_duplicates": 2,
+      "repeat_ms": 6,
+      "tokens": 0,
+      "llm_cost_usd": 0
+    },
+    "llm": {
+      "status": "BLOCKED",
+      "reason": "No authorized provider key",
+      "tokens": null,
+      "estimated_cost_usd": null,
+      "accuracy": null
+    }
+  },
+  "mongo": {
+    "database": "phase2_test_61abdf0bf2a1",
+    "observations": 3,
+    "published": 1,
+    "runs": 8
+  }
+}

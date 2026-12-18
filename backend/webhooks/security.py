@@ -14,6 +14,8 @@ SUPPORTED_EVENTS = {
     "scholarship.updated",
     "scholarship.deadline_changed",
     "ingestion.completed",
+    "ingestion.validated",
+    "ingestion.duplicate",
     "ingestion.failed",
     "data_quality.alert",
     "workflow.completed",
