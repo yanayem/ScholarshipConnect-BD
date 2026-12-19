@@ -766,7 +766,15 @@ export const apiService = {
     });
   },
 
-    async approveScholarship(id: number | string, action: string, note = '') {
+  async checkDuplicates(entry: object) {
+    return await safeFetch(`${API_URL}/scholarships/duplicates/`, {
+      method: 'POST',
+      headers: await getHeaders(true),
+      body: JSON.stringify(entry),
+    });
+  },
+
+  async approveScholarship(id: number | string, action: string, note = '') {
     return await safeFetch(`${API_URL}/scholarships/${id}/approve/`, {
       method: 'POST',
       headers: await getHeaders(true),

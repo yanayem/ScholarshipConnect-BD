@@ -1,3 +1,4 @@
+import DuplicateCheck from "../components/DuplicateCheck";
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
@@ -257,7 +258,6 @@ export default function AddScholarship() {
             label="Scholarship Title *"
             name="title"
             value={formData.title}
-            value={formData.title}
             onChangeText={handleInputChange}
             placeholder="e.g. MEXT Research Scholarship"
           />
@@ -269,6 +269,7 @@ export default function AddScholarship() {
             placeholder="e.g. Government of Japan"
           />
 
+          <DuplicateCheck entry={formData} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <InputField

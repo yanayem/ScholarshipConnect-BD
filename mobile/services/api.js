@@ -522,6 +522,15 @@ export const apiService = {
     }
   },
 
+  async checkDuplicates(entry) {
+    const response = await fetch(`${API_URL}/scholarships/duplicates/`, {
+      method: 'POST',
+      headers: await getHeaders(),
+      body: JSON.stringify(entry),
+    });
+    return handleResponse(response);
+  },
+
   async approveScholarship(id, action, note = '') {
     try {
       const response = await fetch(`${API_URL}/scholarships/${id}/approve/`, {

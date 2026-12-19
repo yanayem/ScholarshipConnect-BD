@@ -156,7 +156,11 @@ The review endpoint `POST /api/scholarships/{id}/approve/` accepts one decision 
 | `reject` | 0 | Duplicate, expired, incomplete or unverifiable listing. |
 | `invalid` | −300 | Confirm incorrect or fabricated information and supply a reason in `note`. Balances can become negative. |
 
-The duplicate check compares normalized links and provider/title pairs. Staff must still check aliases, redirects and funding cycles. Prior decisions are not rescored.
+The submission form checks `POST /api/scholarships/duplicates/` after typing pauses. Staff can open **Compare duplicates** on a pending submission to inspect up to five matches, including other pending entries. Students see published entries only.
+
+The first four-digit year in the title takes precedence over the deadline year. Different known years are treated as separate cycles. Verify the funding cycle manually, especially for extensions and rolling deadlines. If either year is missing, the system still compares the two entries. Matching official URLs or identical normalized title/provider pairs block duplicate submissions and approvals. Similar language or meaning triggers review only.
+
+For multilingual semantic search install `backend/requirements-rag.txt` and set `RAG_MODEL_DIR` to the local multilingual E5 directory containing `model_quantized.onnx` and `tokenizer.json`. Without the model, URL, title, provider, wording and limited Bangla aliases still work. No similarity score triggers a penalty.
 
 ### 2. Pro AI and paid passes
 

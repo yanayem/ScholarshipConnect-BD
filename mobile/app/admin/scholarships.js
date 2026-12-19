@@ -4,6 +4,7 @@
  * - Advanced filtering and real-time search.
  * - Connected to: apiService, theme.js, router.
  */
+import DuplicateCheck from "../../components/DuplicateCheck";
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
@@ -193,6 +194,7 @@ export default function ManageScholarships() {
         onReject={handleApprove}
         onEdit={(id) => router.push(`/admin/edit-scholarship/${id}`)}
       />
+      {item.status === "pending" && <DuplicateCheck entry={item} review />}
       {processingId === item.id && (
         <View style={styles.processingOverlay}>
           <ActivityIndicator color={theme.colors.primary} />

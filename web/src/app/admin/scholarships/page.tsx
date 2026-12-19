@@ -1,5 +1,6 @@
 "use client";
 
+import DuplicateCheck from "@/components/DuplicateCheck";
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiService } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -270,6 +271,7 @@ export default function AdminScholarshipsPage() {
                         <td className="px-6 py-4 max-w-xs">
                           <div className="font-bold text-slate-900 line-clamp-1">{s.title}</div>
                           <div className="text-[11px] text-slate-500 font-medium line-clamp-1">{s.provider || 'No provider'}</div>
+                        {isPending && <DuplicateCheck entry={s} review />}
                         </td>
 
                         <td className="px-6 py-4">

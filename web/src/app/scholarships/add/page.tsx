@@ -1,5 +1,6 @@
 "use client";
 
+import DuplicateCheck from "@/components/DuplicateCheck";
 import React, { useState, useRef } from 'react';
 import Header from '@/components/Header';
 import { apiService } from '@/lib/api';
@@ -206,7 +207,7 @@ export default function AddScholarshipPage() {
         alert('Scholarship submitted for admin review! It will appear once approved by an admin.');
         router.push('/scholarships');
       } else {
-        alert('Failed to submit scholarship. Please check all fields.');
+        alert(res.data?.error || 'Failed to submit scholarship. Please check all fields.');
       }
     } catch (error) {
       console.error(error);
@@ -354,6 +355,7 @@ export default function AddScholarshipPage() {
                      />
                   </div>
 
+                  <div className="col-span-full"><DuplicateCheck entry={{ ...formData, deadline: isOngoing ? "" : formData.deadline }} /></div>
                   <div className="space-y-2">
                      <label className="text-xs font-bold text-slate-700 ml-1">Country / Region</label>
                      <div className="relative">

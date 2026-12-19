@@ -13,7 +13,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.core.cache import cache
 from django.apps import apps
 from .models import Scholarship, SubmissionDecision
-from .rewards import check_unique, label, adjust_points, AWARD, PENALTY
+from .rewards import check_unique, adjust_points, AWARD, PENALTY
 from django.db import transaction, IntegrityError
 from .serializers import ScholarshipSerializer
 from accounts.models import Profile
@@ -232,7 +232,27 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
             
         return queryset
 
+    @action(detail=False, methods=["post"], url_path="duplicates",
+            permission_classes=[permissions.IsAuthenticated])
+    def duplicates(self, request):
+        from .duplicates import find_matches
+        fields = {
+            "title": serializers.CharField(max_length=255),
+            "provider": serializers.CharField(max_length=255, required=False, allow_blank=True),
+            "official_link": serializers.CharField(max_length=200, required=False, allow_blank=True),
+            "deadline": serializers.CharField(max_length=10, required=False, allow_blank=True, allow_null=True),
+        }
+        if request.user.is_staff:
+            fields["id"] = serializers.IntegerField(required=False)
+        payload = inline_serializer("DuplicateLookup", fields=fields, data=request.data)
+        payload.is_valid(raise_exception=True)
+        return Response(find_matches(payload.validated_data, staff=request.user.is_staff))
+
     def perform_create(self, serializer):
+        from .duplicates import find_matches
+        if find_matches(serializer.validated_data, exact_only=True)["matches"]:
+            raise serializers.ValidationError({"error": "Already published for this cycle. Check the title, year and link."})
+
         user = self.request.user
         is_staff = user.is_authenticated and user.is_staff
         status_val = 'active' if is_staff else 'pending'
@@ -269,9 +289,10 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
         delta = {"approve": AWARD, "invalid": -PENALTY, "reject": 0}[action_type]
         if not item.submitted_by_id:
             delta = 0
-        source = check_unique(item) if approved else f"rejected:{item.pk}"
-        identity = (f"{label(item.provider)}:{label(item.title)}"
-                    if approved and label(item.provider) else source)
+        if approved:
+            source, identity = check_unique(item)
+        else:
+            source = identity = f"rejected:{item.pk}"
         try:
             with transaction.atomic():
                 decision = SubmissionDecision.objects.create(
