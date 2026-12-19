@@ -339,7 +339,14 @@ export default function SupportBotPage() {
                           : 'bg-white text-foreground border-black/5'
                         }`}>
                            {msg.text}
-                           {msg.citations && <Citations items={msg.citations} />}
+                           {!!msg.citations?.length && (
+                             <details className="mt-2">
+                               <summary className="cursor-pointer text-xs font-semibold text-primary">
+                                 {/[ক-৿]/.test(msg.text) ? 'উৎস দেখুন' : 'View sources'} ({msg.citations.length})
+                               </summary>
+                               <Citations items={msg.citations} />
+                             </details>
+                           )}
                         </div>
 
                         {/* Meta under bubble */}

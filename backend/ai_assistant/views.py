@@ -264,8 +264,8 @@ class AILiveSupportView(APIView):
                 'user_msg_id': str(getattr(user_msg, '_id', '')),
                 'ai_msg_id': str(getattr(ai_msg, '_id', ''))
             })
-        except Exception as e:
-            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception:
+            return Response({'error': 'Could not verify the answer. Please try again.'}, status=503)
 
 class AIGenerateBioView(APIView):
     permission_classes = [permissions.IsAuthenticated]
