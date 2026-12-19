@@ -10,31 +10,7 @@ from scholarships.models import Scholarship
 from datetime import timedelta
 from django.utils import timezone
 
-def check_ai_limit(profile):
-    """
-    Checks if a user has exceeded their daily AI usage limit.
-    Pro users: Unlimited
-    Free users: 5 operations per day
-    """
-    if profile.is_currently_pro:
-        return True, 0
-
-    today = timezone.now().date()
-    
-    # Reset count if it's a new day
-    if profile.last_ai_reset != today:
-        profile.ai_usage_count = 0
-        profile.last_ai_reset = today
-        profile.save()
-
-    limit = 5
-    if profile.ai_usage_count >= limit:
-        return False, limit
-    
-    # Increment usage
-    profile.ai_usage_count += 1
-    profile.save()
-    return True, limit
+from .policy import metered
 
 class AIWriteSOPView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -45,14 +21,9 @@ class AIWriteSOPView(APIView):
         request=inline_serializer('AIWriteSOPRequest', fields={'scholarship_id': serializers.IntegerField()}),
         responses={200: inline_serializer('AIWriteSOPResponse', fields={'sop': serializers.CharField(), 'usage': serializers.IntegerField(), 'limit': serializers.IntegerField()})}
     )
+    @metered("sop")
     def post(self, request):
         profile = request.user.profile
-        allowed, limit = check_ai_limit(profile)
-        if not allowed:
-            return Response(
-                {"error": f"Daily AI limit reached ({limit}/day). Upgrade to Pro for unlimited access."},
-                status=status.HTTP_403_FORBIDDEN
-            )
             
         scholarship_id = request.data.get('scholarship_id')
         try:
@@ -63,7 +34,7 @@ class AIWriteSOPView(APIView):
                 'country': scholarship.country
             }
             result = AIService.write_sop(profile, scholarship_data)
-            return Response({'sop': result, 'usage': profile.ai_usage_count, 'limit': limit})
+            return Response({'sop': result})
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -76,17 +47,15 @@ class AIReviewSOPView(APIView):
         request=inline_serializer('AIReviewSOPRequest', fields={'sop_text': serializers.CharField()}),
         responses={200: inline_serializer('AIReviewSOPResponse', fields={'feedback': serializers.CharField(), 'usage': serializers.IntegerField()})}
     )
+    @metered("sop")
     def post(self, request):
         profile = request.user.profile
-        allowed, limit = check_ai_limit(profile)
-        if not allowed:
-            return Response({"error": "Daily AI limit reached."}, status=status.HTTP_403_FORBIDDEN)
         
         sop_text = request.data.get('sop_text')
         if not sop_text:
             return Response({'error': 'SOP text is required'}, status=status.HTTP_400_BAD_REQUEST)
         result = AIService.review_sop(sop_text)
-        return Response({'feedback': result, 'usage': profile.ai_usage_count})
+        return Response({'feedback': result})
 
 class AIParaphraseSOPView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -97,14 +66,9 @@ class AIParaphraseSOPView(APIView):
         request=inline_serializer('AIParaphraseSOPRequest', fields={'sop_text': serializers.CharField(), 'style': serializers.CharField(required=False, default='academic')}),
         responses={200: inline_serializer('AIParaphraseSOPResponse', fields={'paraphrased_sop': serializers.CharField(), 'usage': serializers.IntegerField(), 'limit': serializers.IntegerField()})}
     )
+    @metered("sop")
     def post(self, request):
         profile = request.user.profile
-        allowed, limit = check_ai_limit(profile)
-        if not allowed:
-            return Response(
-                {"error": f"Daily AI limit reached ({limit}/day). Upgrade to Pro for unlimited access."},
-                status=status.HTTP_403_FORBIDDEN
-            )
         
         sop_text = request.data.get('sop_text')
         style = request.data.get('style', 'academic')
@@ -112,7 +76,7 @@ class AIParaphraseSOPView(APIView):
             return Response({'error': 'SOP text (minimum 20 characters) is required for paraphrasing'}, status=status.HTTP_400_BAD_REQUEST)
         
         result = AIService.paraphrase_sop(sop_text, style=style)
-        return Response({'paraphrased_sop': result, 'usage': profile.ai_usage_count, 'limit': limit})
+        return Response({'paraphrased_sop': result})
 
 class AIReviewCVView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -123,17 +87,15 @@ class AIReviewCVView(APIView):
         request=inline_serializer('AIReviewCVRequest', fields={'cv_text': serializers.CharField()}),
         responses={200: inline_serializer('AIReviewCVResponse', fields={'feedback': serializers.CharField(), 'usage': serializers.IntegerField()})}
     )
+    @metered("cv")
     def post(self, request):
         profile = request.user.profile
-        allowed, limit = check_ai_limit(profile)
-        if not allowed:
-            return Response({"error": "Daily AI limit reached."}, status=status.HTTP_403_FORBIDDEN)
 
         cv_text = request.data.get('cv_text')
         if not cv_text:
             return Response({'error': 'CV text is required'}, status=status.HTTP_400_BAD_REQUEST)
         result = AIService.review_cv(cv_text)
-        return Response({'feedback': result, 'usage': profile.ai_usage_count})
+        return Response({'feedback': result})
 
 class AICheckEligibilityView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -144,13 +106,9 @@ class AICheckEligibilityView(APIView):
         request=inline_serializer('AICheckEligibilityRequest', fields={'scholarship_id': serializers.IntegerField()}),
         responses={200: inline_serializer('AICheckEligibilityResponse', fields={'analysis': serializers.CharField(), 'usage': serializers.IntegerField()})}
     )
+    @metered("eligibility")
     def post(self, request):
         profile = request.user.profile
-        allowed, limit = check_ai_limit(profile)
-        if not allowed:
-            return Response({
-                "error": f"Daily AI limit reached ({limit}/day). Upgrade to Pro for unlimited access."
-            }, status=status.HTTP_403_FORBIDDEN)
             
         scholarship_id = request.data.get('scholarship_id')
         try:
@@ -161,6 +119,7 @@ class AICheckEligibilityView(APIView):
                 'level': scholarship.level,
                 'min_ielts': getattr(scholarship, 'min_ielts', None),
                 'eligibility': scholarship.eligibility,
+                'official_link': scholarship.official_link,
             }
             overrides = {
                 'ielts_score': request.data.get('ielts_score'),
@@ -168,7 +127,7 @@ class AICheckEligibilityView(APIView):
                 'major_course': request.data.get('major_course'),
             }
             result = AIService.check_eligibility(profile, scholarship_data, overrides=overrides)
-            return Response({'analysis': result, 'usage': profile.ai_usage_count})
+            return Response({'analysis': result})
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -181,6 +140,7 @@ class AIImprovePostView(APIView):
         request=inline_serializer('AIImprovePostRequest', fields={'content': serializers.CharField(), 'title': serializers.CharField(required=False)}),
         responses={200: inline_serializer('AIImprovePostResponse', fields={'improved_content': serializers.CharField()})}
     )
+    @metered("chat")
     def post(self, request):
         title = request.data.get('title', 'Community Discussion')
         content = request.data.get('content')
@@ -230,6 +190,7 @@ class AILiveSupportView(APIView):
         request=inline_serializer('AILiveSupportRequest', fields={'message': serializers.CharField(), 'history': serializers.ListField(child=serializers.DictField(), required=False)}),
         responses={200: inline_serializer('AILiveSupportResponse', fields={'response': serializers.CharField(), 'user_msg_id': serializers.CharField(), 'ai_msg_id': serializers.CharField()})}
     )
+    @metered("chat")
     def post(self, request):
         message = request.data.get('message')
         if not isinstance(message, str) or not message.strip() or len(message) > 4000:
@@ -276,15 +237,13 @@ class AIGenerateBioView(APIView):
         request=None,
         responses={200: inline_serializer('AIGenerateBioResponse', fields={'bio': serializers.CharField(), 'usage': serializers.IntegerField()})}
     )
+    @metered("chat")
     def post(self, request):
         profile = request.user.profile
-        allowed, limit = check_ai_limit(profile)
-        if not allowed:
-            return Response({"error": "Daily AI limit reached."}, status=status.HTTP_403_FORBIDDEN)
             
         try:
             result = AIService.generate_bio(profile)
-            return Response({'bio': result, 'usage': profile.ai_usage_count})
+            return Response({'bio': result})
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

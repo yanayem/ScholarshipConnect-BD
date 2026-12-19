@@ -81,16 +81,16 @@ export default function CheckoutScreen() {
                     <View style={styles.itemRow}>
                         <View style={styles.itemInfo}>
                             <Text style={styles.itemName}>ScholarConnect Pro Plan</Text>
-                            <Text style={styles.itemType}>30 Days Premium Access</Text>
+                            <Text style={styles.itemType}>90 Days Premium Access</Text>
                         </View>
-                        <Text style={styles.itemPrice}>500.00 BDT</Text>
+                        <Text style={styles.itemPrice}>599.00 BDT</Text>
                     </View>
 
                     <View style={styles.divider} />
 
                     <View style={styles.totalRow}>
                         <Text style={styles.totalLabel}>Total Amount</Text>
-                        <Text style={styles.totalAmount}>500.00 BDT</Text>
+                        <Text style={styles.totalAmount}>599.00 BDT</Text>
                     </View>
                 </View>
 
@@ -126,7 +126,7 @@ export default function CheckoutScreen() {
                     </View>
                     <View style={styles.methodText}>
                         <Text style={styles.methodTitle}>bKash Checkout</Text>
-                        <Text style={styles.methodSub}>FAST & SECURE</Text>
+                        <Text style={styles.methodSub}>TEST ONLY</Text>
                     </View>
                     <Ionicons
                         name={selectedMethod === 'bKash' ? "radio-button-on" : "radio-button-off"}
@@ -193,7 +193,7 @@ export default function CheckoutScreen() {
 
                 <View style={styles.securityNote}>
                     <MaterialIcons name="security" size={16} color={theme.colors.success} />
-                    <Text style={styles.securityText}>Your payment is secured with SSL 256-bit encryption.</Text>
+                    <Text style={styles.securityText}>Sandbox only · No real charges</Text>
                 </View>
             </ScrollView>
 
@@ -208,7 +208,7 @@ export default function CheckoutScreen() {
                         <ActivityIndicator color="#fff" />
                     ) : (
                         <>
-                            <Text style={styles.payBtnText}>Pay 500.00 BDT Now</Text>
+                            <Text style={styles.payBtnText}>Review simulation</Text>
                             <MaterialIcons name="arrow-forward" size={20} color="#fff" />
                         </>
                     )}

@@ -1,4 +1,5 @@
 import uuid
+from django.db import transaction
 import stripe
 import requests
 from rest_framework import views, status, permissions
@@ -13,7 +14,8 @@ from notifications.utils import send_notification
 
 # Configure Stripe
 stripe.api_key = getattr(settings, 'STRIPE_SECRET_KEY', None) or ""
-EXPECTED_PRO_AMOUNT = 500.00
+
+EXPECTED_PRO_AMOUNT = 599
 EXPECTED_CURRENCY = "BDT"
 
 
@@ -24,7 +26,7 @@ def _allow_mock_payments() -> bool:
 
 def _activate_pro_subscription(user, payment_method: str, title: str, message: str) -> None:
     profile, _ = Profile.objects.get_or_create(user=user)
-    profile.upgrade_to_pro(None)
+    profile.upgrade_to_pro(90)
     send_notification(
         user=user,
         title=title,
@@ -41,6 +43,9 @@ class StripePaymentIntentView(views.APIView):
         responses={200: OpenApiResponse(description="Payment intent created")}
     )
     def post(self, request):
+        profile = request.user.get_profile()
+        if profile.is_currently_pro and not profile.pro_expiry:
+            return Response({"error": "Lifetime Pro is already active."}, status=400)
         try:
             stripe_key = getattr(settings, 'STRIPE_SECRET_KEY', '')
             if not stripe_key or 'placeholder' in stripe_key:
@@ -61,7 +66,7 @@ class StripePaymentIntentView(views.APIView):
                 )
                 return Response({'clientSecret': client_secret})
 
-            amount = 50000 # 500.00 BDT in cents (Stripe uses smallest currency unit)
+            amount = EXPECTED_PRO_AMOUNT * 100
             intent = stripe.PaymentIntent.create(
                 amount=amount,
                 currency='bdt',
@@ -74,7 +79,7 @@ class StripePaymentIntentView(views.APIView):
             Payment.objects.create(
                 user=request.user,
                 transaction_id=intent['id'],
-                amount=500.00,
+                amount=EXPECTED_PRO_AMOUNT,
                 status='PENDING',
                 payment_method='Stripe'
             )
@@ -94,6 +99,11 @@ class BKashCreatePaymentView(views.APIView):
         responses={200: OpenApiResponse(description="Payment created")}
     )
     def post(self, request):
+        profile = request.user.get_profile()
+        if profile.is_currently_pro and not profile.pro_expiry:
+            return Response({"error": "Lifetime Pro is already active."}, status=400)
+        if not _allow_mock_payments():
+            return Response({"error": "Sandbox disabled."}, status=403)
         # bKash Sandbox Mock logic
         # In production, you would call bKash APIs for Token and Payment Create
         transaction_id = f"BK-{str(uuid.uuid4())[:8].upper()}"
@@ -101,7 +111,7 @@ class BKashCreatePaymentView(views.APIView):
         Payment.objects.create(
             user=request.user,
             transaction_id=transaction_id,
-            amount=500.00,
+            amount=EXPECTED_PRO_AMOUNT,
             status='PENDING',
             payment_method='bKash'
         )
@@ -124,6 +134,7 @@ class BKashExecutePaymentView(views.APIView):
             404: OpenApiResponse(description="Payment ID not found")
         }
     )
+    @transaction.atomic
     def post(self, request):
         if not _allow_mock_payments():
             return Response(
@@ -143,20 +154,20 @@ class BKashExecutePaymentView(views.APIView):
         if payment.user != request.user:
             return Response({"error": "You do not own this payment."}, status=status.HTTP_403_FORBIDDEN)
 
-        if payment.status == 'COMPLETED':
+        if payment.status in ('COMPLETED', 'SIMULATED'):
             return Response({"message": "Payment already processed."}, status=status.HTTP_200_OK)
 
-        if float(payment.amount) < EXPECTED_PRO_AMOUNT:
+        if payment.amount != EXPECTED_PRO_AMOUNT or payment.currency != EXPECTED_CURRENCY or payment.payment_method != "bKash":
             return Response({"error": "Invalid payment amount."}, status=status.HTTP_400_BAD_REQUEST)
 
-        payment.status = 'COMPLETED'
-        payment.save()
+        if not Payment.objects.filter(pk=payment.pk, status="PENDING").update(status="SIMULATED"):
+            return Response({"message": "Already processed"}, status=200)
 
         _activate_pro_subscription(
             payment.user,
             "bKash",
-            "bKash Payment Successful! ✅",
-            "Your payment of 500 BDT via bKash was successful. Lifetime ScholarConnect Pro access has been added to your account.",
+            "bKash sandbox activation",
+            "Test pass activated for 90 days. No money was charged.",
         )
         return Response({"message": "bKash Payment Successful!"})
 
@@ -169,8 +180,12 @@ class CheckoutView(views.APIView):
         request=CheckoutSerializer,
         responses={201: OpenApiResponse(description="Payment initiated")}
     )
+    @transaction.atomic
     def post(self, request):
-        amount = 500.00 # Price for Pro
+        profile = request.user.get_profile()
+        if profile.is_currently_pro and not profile.pro_expiry:
+            return Response({"error": "Lifetime Pro is already active."}, status=400)
+        amount = EXPECTED_PRO_AMOUNT # Price for Pro
         transaction_id = str(uuid.uuid4())[:18]
         
         payment_method = request.data.get('payment_method', 'SSLCommerz')
@@ -183,7 +198,7 @@ class CheckoutView(views.APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        status_val = 'COMPLETED' if is_simulated else 'PENDING'
+        status_val = 'SIMULATED' if is_simulated else 'PENDING'
 
         payment = Payment.objects.create(
             user=request.user,
@@ -197,8 +212,8 @@ class CheckoutView(views.APIView):
             _activate_pro_subscription(
                 request.user,
                 payment_method,
-                f"{payment_method} Payment Successful! ✅",
-                f"Your payment of 500 BDT via {payment_method} was successful. Enjoy Lifetime access to ScholarConnect Pro!",
+                f"{payment_method} sandbox activation",
+                "Test pass activated for 90 days. No money was charged.",
             )
             return Response({
                 "status": "success",
@@ -227,6 +242,7 @@ class PaymentSuccessView(views.APIView):
         request=None,
         responses={200: OpenApiResponse(description="Payment success acknowledged")}
     )
+    @transaction.atomic
     def post(self, request):
         # SSLCommerz sends data via POST to this success_url
         transaction_id = request.data.get('tran_id')
@@ -239,8 +255,11 @@ class PaymentSuccessView(views.APIView):
         except Payment.DoesNotExist:
             return Response({"error": "Invalid transaction"}, status=status.HTTP_404_NOT_FOUND)
 
-        if payment.status == 'COMPLETED':
+        if payment.status in ('COMPLETED', 'SIMULATED'):
             return Response({"message": "Already processed"}, status=status.HTTP_200_OK)
+
+        if payment.amount != EXPECTED_PRO_AMOUNT or payment.currency != EXPECTED_CURRENCY or payment.payment_method != "SSLCommerz":
+            return Response({"error": "Invalid pass. Restart checkout."}, status=400)
 
         store_id = getattr(settings, 'SSLCOMMERZ_STORE_ID', '')
         store_pass = getattr(settings, 'SSLCOMMERZ_STORE_PASS', '')
@@ -276,17 +295,19 @@ class PaymentSuccessView(views.APIView):
                 return Response({"error": "Payment not valid."}, status=status.HTTP_400_BAD_REQUEST)
             if validation.get("tran_id") != transaction_id:
                 return Response({"error": "Transaction ID mismatch."}, status=status.HTTP_400_BAD_REQUEST)
-            if float(validation.get("amount", 0)) < float(payment.amount) or validation.get("currency") != EXPECTED_CURRENCY:
+            if float(validation.get("amount", 0)) != EXPECTED_PRO_AMOUNT or validation.get("currency") != EXPECTED_CURRENCY:
                 return Response({"error": "Amount or currency mismatch."}, status=status.HTTP_400_BAD_REQUEST)
 
-        payment.status = 'COMPLETED'
-        payment.save()
+        simulated = not (store_id and store_pass) or getattr(settings, "SSLCOMMERZ_SANDBOX", True)
+        final_status = "SIMULATED" if simulated else "COMPLETED"
+        if not Payment.objects.filter(pk=payment.pk, status="PENDING").update(status=final_status):
+            return Response({"message": "Already processed"}, status=200)
 
         _activate_pro_subscription(
             payment.user,
             "SSLCommerz",
-            "Payment Successful! 🌟",
-            "Your payment of 500 BDT via SSLCommerz was successful. Your Lifetime Pro membership is now active.",
+            "Sandbox activation" if simulated else "Payment Successful! 🌟",
+            "Test pass activated. No money was charged." if simulated else "Your payment of 599 BDT via SSLCommerz was successful. Your 90-day Pro membership is now active.",
         )
         return Response({"message": "Payment Successful. You are now a PRO member."}, status=status.HTTP_200_OK)
 

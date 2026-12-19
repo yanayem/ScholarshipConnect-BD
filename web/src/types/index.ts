@@ -38,6 +38,12 @@ export interface User {
   is_pro: boolean;
   ai_usage_count?: number;
   ai_daily_limit?: number;
+  ai_reward_until?: string | null;
+  ai_quota?: Record<"chat" | "sop" | "cv" | "eligibility", {
+    used: number;
+    limit: number | null;
+    period: string;
+  }>;
   avatar?: string;
   avatar_url?: string;
   is_staff?: boolean;

@@ -11,10 +11,9 @@ import { Loader } from '../components/Loader';
 const { width } = Dimensions.get('window');
 
 const BENEFITS = [
-  { id: 1, title: 'Unlimited AI Tools', desc: 'SOP Helper, CV Reviewer & Live Support without daily limits.', icon: 'auto-fix-high' },
-  { id: 2, title: 'Priority Matching', desc: 'Be the first to know about scholarships tailored to your profile.', icon: 'speed' },
-  { id: 3, title: 'Verified Badge', desc: 'Stand out in the community with a gold ScholarConnect badge.', icon: 'verified' },
-  { id: 4, title: 'Expert Consultations', desc: 'Direct access to premium mentorship sessions.', icon: 'groups' },
+  { id: 1, title: 'Daily AI requests', desc: '100 per day for chat, bios and post edits combined. Free includes 10.', icon: 'auto-fix-high' },
+  { id: 2, title: 'Monthly writing tools', desc: '20 SOP actions and 15 CV reviews per month. Free includes 2 of each.', icon: 'speed' },
+  { id: 3, title: 'Eligibility checks', desc: '50 checks per month. Free includes 3. Confirm requirements with the provider.', icon: 'verified' },
 ];
 
 export default function UpgradeProScreen() {
@@ -33,15 +32,15 @@ export default function UpgradeProScreen() {
   };
 
   const handlePointUpgrade = async () => {
-    const cost = 200;
+    const cost = 1000;
     if ((user?.scholar_points || 0) < cost) {
       Alert.alert('Insufficient Points', `You need ${cost} points. You currently have ${user?.scholar_points || 0}.`);
       return;
     }
 
     Alert.alert(
-      'Upgrade with Points',
-      `Unlock Pro for ${cost} ScholarPoints?`,
+      'Redeem points',
+      `Unlock 7 days of Pro AI for ${cost} ScholarPoints?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -50,7 +49,7 @@ export default function UpgradeProScreen() {
             setProcessing(true);
             const res = await apiService.upgradeWithPoints();
             if (res.ok) {
-              Alert.alert('Success!', 'Welcome to ScholarConnect Pro.');
+              Alert.alert('Success!', 'Added 7 days of Pro AI.');
               router.replace('/(tabs)/profile');
             } else {
               Alert.alert('Error', res.data.error || 'Upgrade failed.');
@@ -64,21 +63,6 @@ export default function UpgradeProScreen() {
 
   const handleCashPayment = async () => {
     router.push('/checkout');
-  };
-
-  const handleDevToggle = async (active) => {
-    setProcessing(true);
-    const res = await apiService.updateProfile({ is_pro: active });
-    if (res.ok) {
-      setUser(prev => ({ ...prev, is_pro: active }));
-      Alert.alert(
-        'Testing Status Updated',
-        active ? 'Pro Membership Activated!' : 'Pro Membership Cancelled!'
-      );
-    } else {
-      Alert.alert('Error', 'Failed to update Pro status.');
-    }
-    setProcessing(false);
   };
 
   if (loading) return <Loader message="Loading premium offers..." />;
@@ -125,16 +109,20 @@ export default function UpgradeProScreen() {
 
           <Text style={styles.sectionTitle}>Choose your path</Text>
 
+          <Text style={styles.cardSub}>Earn 200 points per unique scholarship approved by staff. Confirmed fake or incorrect submissions cost 300 points, even below zero. Duplicates earn zero. Redeem 1,000 points for 7 days of Pro AI.</Text>
+          {user?.ai_reward_until && Date.parse(user.ai_reward_until) > Date.now() && (
+            <Text style={styles.cardSub}>Pro AI until {new Date(user.ai_reward_until).toLocaleString()}</Text>
+          )}
           {/* Option 1: ScholarPoints */}
           <TouchableOpacity
-            style={[styles.paymentCard, (user?.scholar_points || 0) >= 200 ? styles.activeCard : styles.disabledCard]}
+            style={[styles.paymentCard, (user?.scholar_points || 0) >= 1000 ? styles.activeCard : styles.disabledCard]}
             onPress={handlePointUpgrade}
             disabled={processing}
           >
              <View style={styles.cardInfo}>
-                <Text style={styles.cardLabel}>Community Special (7 Days)</Text>
-                <Text style={styles.cardMain}>200 ScholarPoints</Text>
-                <Text style={styles.cardSub}>Current Balance: {user?.scholar_points || 0} pts</Text>
+                <Text style={styles.cardLabel}>7 days of Pro AI</Text>
+                <Text style={styles.cardMain}>1,000 ScholarPoints</Text>
+                <Text style={styles.cardSub}>Balance: {user?.scholar_points || 0} pts</Text>
              </View>
              <MaterialIcons name="stars" size={32} color="#FFD700" />
           </TouchableOpacity>
@@ -146,9 +134,9 @@ export default function UpgradeProScreen() {
             disabled={processing}
           >
              <View style={styles.cardInfo}>
-                <Text style={[styles.cardLabel, { color: '#E0F2F1' }]}>Instant Access (30 Days)</Text>
-                <Text style={[styles.cardMain, { color: '#fff' }]}>500 BDT One-time</Text>
-                <Text style={[styles.cardSub, { color: 'rgba(255,255,255,0.7)' }]}>SSLCommerz Secure Payment</Text>
+                <Text style={[styles.cardLabel, { color: '#E0F2F1' }]}>90-day pass</Text>
+                <Text style={[styles.cardMain, { color: '#fff' }]}>599 BDT One-time</Text>
+                <Text style={[styles.cardSub, { color: 'rgba(255,255,255,0.7)' }]}>One payment · No auto-renewal</Text>
              </View>
              <MaterialIcons name="account-balance-wallet" size={32} color="#fff" />
           </TouchableOpacity>

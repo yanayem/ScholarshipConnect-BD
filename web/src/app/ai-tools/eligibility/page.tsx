@@ -276,7 +276,7 @@ export default function EligibilityPage() {
         const analysisText = res.data.analysis || res.data.result || res.data.feedback || '';
         setNlpAnalysis(analysisText);
       } else {
-        const errMsg = res.data?.error || res.data?.message || 'Daily AI limit reached (5/day). Upgrade to Pro for unlimited access.';
+        const errMsg = res.data?.error || res.data?.message || 'Eligibility check unavailable. Please try again.';
         setNlpAnalysis(`⚠️ ${errMsg}\n\nNote: Basic criteria evaluation above is calculated locally and remains functional.`);
         showToast(errMsg, 'error');
       }

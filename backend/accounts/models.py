@@ -52,6 +52,8 @@ class Profile(models.Model):
     pro_expiry = models.DateTimeField(null=True, blank=True)
     
     # AI Usage Tracking
+    ai_reward_until = models.DateTimeField(null=True, editable=False)
+    ai_meter = models.TextField(null=True, editable=False)
     ai_usage_count = models.IntegerField(default=0)
     last_ai_reset = models.DateField(auto_now_add=True)
 
@@ -134,7 +136,7 @@ class Profile(models.Model):
             else:
                 self.is_pro = True
                 self.pro_expiry = now + datetime.timedelta(days=days)
-        self.save()
+        self.save(update_fields=["is_pro", "pro_expiry"])
 
     def __str__(self):
         return f"{self.user.username}'s Profile"

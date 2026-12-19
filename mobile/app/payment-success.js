@@ -45,8 +45,8 @@ export default function PaymentSuccessScreen() {
                 </Animated.View>
 
                 <Animated.View style={{ opacity: fadeAnim, alignItems: 'center' }}>
-                    <Text style={styles.title}>Payment Successful!</Text>
-                    <Text style={styles.subtitle}>Welcome to ScholarConnect Pro</Text>
+                    <Text style={styles.title}>Simulation successful</Text>
+                    <Text style={styles.subtitle}>No money was charged</Text>
 
                     <View style={[styles.receiptCard, theme.shadows.soft]}>
                         <Text style={styles.receiptLabel}>Transaction ID</Text>
@@ -56,7 +56,7 @@ export default function PaymentSuccessScreen() {
 
                         <View style={styles.row}>
                             <Text style={styles.rowLabel}>Amount Paid</Text>
-                            <Text style={styles.rowValue}>500.00 BDT</Text>
+                            <Text style={styles.rowValue}>599.00 BDT</Text>
                         </View>
                         <View style={styles.row}>
                             <Text style={styles.rowLabel}>Status</Text>

@@ -179,7 +179,7 @@ export default function SOPHelperScreen() {
                                 onPress={() => router.push('/upgrade-pro')}
                             >
                                 <MaterialIcons name="workspace-premium" size={12} color="#fff" />
-                                <Text style={styles.proLabelText}>PRO: UNLIMITED</Text>
+                                <Text style={styles.proLabelText}>PRO: 20 PER MONTH</Text>
                             </TouchableOpacity>
                         )}
                     </View>

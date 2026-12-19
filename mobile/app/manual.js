@@ -31,7 +31,7 @@ const MANUAL_SECTIONS = [
     icon: 'auto-fix-high',
     content: [
       { q: 'How to generate an SOP?', a: 'Go to any scholarship detail page and tap "AI SOP Assistant". The AI will draft a tailored statement based on your profile and the program.' },
-      { q: 'Is there a limit on AI usage?', a: 'Free users get 5 AI operations per day. Pro users get unlimited access. Limits reset every 24 hours.' },
+      { q: 'Is there a limit on AI usage?', a: 'Free / Pro limits are 10 / 100 chat, bio and post requests per day. Monthly limits are 2 / 20 SOP actions, 2 / 15 CV reviews and 3 / 50 eligibility checks.' },
     ]
   },
   {
@@ -49,8 +49,8 @@ const MANUAL_SECTIONS = [
     title: 'ScholarConnect Pro',
     icon: 'workspace-premium',
     content: [
-      { q: 'What are Pro benefits?', a: 'Unlimited AI tools, priority scholarship matching (up to 10 matches), and a verified gold badge.' },
-      { q: 'How to upgrade?', a: 'You can upgrade via 200 ScholarPoints (earned by helping others) or a one-time payment of 500 BDT via bKash/Cards.' },
+      { q: 'What are Pro benefits?', a: 'Free / Pro limits are 10 / 100 chat, bio and post requests per day. Monthly limits are 2 / 20 SOP actions, 2 / 15 CV reviews and 3 / 50 eligibility checks.' },
+      { q: 'How to upgrade?', a: 'A 90-day pass costs 599 BDT. Redeem 1,000 points for 7 days of Pro AI.' },
     ]
   },
   {
@@ -68,7 +68,7 @@ const MANUAL_SECTIONS = [
     title: 'Verification & Contribution',
     icon: 'verified',
     content: [
-      { q: 'How to earn ScholarPoints?', a: 'Contribute a valid scholarship (200 pts) or answer community questions. Points can be used to unlock Pro features.' },
+      { q: 'How to earn ScholarPoints?', a: 'Contribute a valid scholarship (200 pts) or answer community questions. Redeem 1,000 points for 7 days of Pro AI.' },
       { q: 'Why is my scholarship "Pending"?', a: 'Every submission is reviewed by staff for authenticity. Once verified, it goes "Live" and you earn your points.' },
     ]
   },

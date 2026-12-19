@@ -27,6 +27,7 @@ export default function ManageScholarships() {
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('all');
   const [rejectingItem, setRejectingItem] = useState(null);
+  const [invalid, setInvalid] = useState(false);
   const [rejectionNote, setRejectionNote] = useState('');
   const [isRejectModalVisible, setIsRejectModalVisible] = useState(false);
   const [processingId, setProcessingId] = useState(null);
@@ -121,7 +122,7 @@ export default function ManageScholarships() {
     } else if (action === 'reject') {
       const item = scholarships.find(s => s.id === id);
       setRejectingItem(item);
-      setRejectionNote('');
+      setInvalid(false); setRejectionNote('');
       setIsRejectModalVisible(true);
     }
   };
@@ -164,7 +165,7 @@ export default function ManageScholarships() {
 
     setProcessingId(rejectingItem.id);
     try {
-      const res = await apiService.approveScholarship(rejectingItem.id, 'reject', rejectionNote);
+      const res = await apiService.approveScholarship(rejectingItem.id, invalid ? 'invalid' : 'reject', rejectionNote);
       if (res.ok) {
         showToast('Scholarship rejected', 'success');
         setIsRejectModalVisible(false);
@@ -271,10 +272,13 @@ export default function ManageScholarships() {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Reject Scholarship</Text>
             <Text style={styles.modalText}>
-              Are you sure you want to reject "{rejectingItem?.title}"? This will deduct 50 points from the user.
+              Are you sure you want to reject "{rejectingItem?.title}"? Duplicates and incomplete entries cost 0 points.
             </Text>
 
-            <Text style={styles.modalLabel}>Optional Note (Reason for rejection):</Text>
+            <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: invalid }} onPress={() => setInvalid(!invalid)}>
+              <Text style={styles.modalLabel}>{invalid ? '☑' : '☐'} Confirmed fake or incorrect (−300 points)</Text>
+            </TouchableOpacity>
+            <Text style={styles.modalLabel}>{invalid ? 'Reason required' : 'Optional feedback'}</Text>
             <TextInput
               style={styles.modalInput}
               placeholder="e.g., Missing document link, expired..."

@@ -11,7 +11,7 @@
   "dependencies": {
     "firebase": "^12.19.0",
     "lucide-react": "^1.43.0",
-    "next": "16.3.4",
+    "next": "16.5.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "recharts": "^3.11.3",
@@ -24,8 +24,13 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.4",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.14.7"
+    }
   }
 }

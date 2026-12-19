@@ -220,6 +220,7 @@ export default function AddScholarship() {
           entering={FadeInDown.duration(600)}
           style={styles.formCard}
         >
+          <Text style={styles.aiSub}>Earn 200 points per unique scholarship approved by staff. Confirmed fake or incorrect submissions cost 300 points, even below zero. Duplicates earn zero. Redeem 1,000 points for 7 days of Pro AI.</Text>
           {/* AI Smart Extract Box */}
           <View style={styles.aiBox}>
             <View style={styles.aiHeader}>

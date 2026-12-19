@@ -194,7 +194,7 @@ export default function DocsPage() {
       content: (
         <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
           <p>
-            Authentication is handled via Firebase ID token verification on the Django backend. Admin portals enforce role-based access (`ADMIN_EMAILS` / `is_staff`) and secondary security verification.
+            Authentication is handled via Firebase ID token verification on the Django backend. Admin portals enforce role-based access (verified Firebase identity, approved UID and Django staff role) and secondary security verification.
           </p>
         </div>
       ),

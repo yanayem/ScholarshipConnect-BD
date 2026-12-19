@@ -26,7 +26,7 @@ DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
 
 # ScholarshipConnectBD Specific Settings
-ADMIN_EMAILS = env('ADMIN_EMAILS', default='')
+FIREBASE_ADMIN_UIDS = frozenset(uid.strip() for uid in env.list('FIREBASE_ADMIN_UIDS', default=[]) if uid.strip())
 FIREBASE_SERVICE_ACCOUNT_KEY = env('FIREBASE_SERVICE_ACCOUNT_KEY', default='firebase-service-account.json')
 
 

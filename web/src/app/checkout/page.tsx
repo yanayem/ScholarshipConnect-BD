@@ -62,15 +62,15 @@ export default function CheckoutPage() {
                   <div className="flex justify-between items-center">
                       <div className="space-y-1">
                         <h4 className="font-bold text-slate-900 text-lg">ScholarConnect Pro</h4>
-                        <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Lifetime Access</p>
+                        <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">90 days of access</p>
                       </div>
-                      <span className="font-black text-slate-900 text-xl tracking-tighter">500 BDT</span>
+                      <span className="font-black text-slate-900 text-xl tracking-tighter">599 BDT</span>
                   </div>
 
                   <div className="h-px bg-slate-200"></div>
 
                   <div className="space-y-3.5">
-                      {['Priority AI Tools Access', 'Unlimited SOP/CV Checks', 'Golden Verified Badge'/*, 'Direct Mentor Chat'*/].map(feat => (
+                      {['100 chat, bio or post requests/day', '20 SOP actions and 15 CV reviews/month', '50 eligibility checks/month'/*, 'Direct Mentor Chat'*/].map(feat => (
                         <div key={feat} className="flex items-center gap-3 text-sm font-bold text-slate-600">
                             <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
                             <span>{feat}</span>
@@ -82,13 +82,13 @@ export default function CheckoutPage() {
 
                   <div className="flex justify-between items-center pt-2">
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Payable Amount</span>
-                      <span className="text-2xl sm:text-3xl font-black text-primary underline decoration-primary/10 decoration-8 underline-offset-8">500 BDT</span>
+                      <span className="text-2xl sm:text-3xl font-black text-primary underline decoration-primary/10 decoration-8 underline-offset-8">599 BDT</span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-4 p-4 bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-black text-slate-400 uppercase tracking-widest">
                   <Lock size={18} className="shrink-0 text-slate-500" />
-                  <span>SSLCommerz Secure 256-bit Transaction</span>
+                  <span>Sandbox only · No real charges</span>
                 </div>
             </div>
 
@@ -98,7 +98,7 @@ export default function CheckoutPage() {
 
                 <div className="space-y-3.5">
                   {[
-                    { id: 'bkash', name: 'bKash Checkout', icon: Smartphone, color: 'text-pink-600', sub: 'FAST & SECURE' },
+                    { id: 'bkash', name: 'bKash Checkout', icon: Smartphone, color: 'text-pink-600', sub: 'TEST ONLY' },
                     // { id: 'nagad', name: 'Nagad Pay', icon: Smartphone, color: 'text-orange-600', sub: 'POPULAR CHOICE' },
                     // { id: 'bangla_qr', name: 'Bangla QR', icon: QrCode, color: 'text-emerald-600', sub: 'INSTANT SCAN' },
                     { id: 'card', name: 'Debit / Credit Card', icon: CreditCard, color: 'text-blue-600', sub: 'VISA, MASTERCARD, AMEX' }
@@ -128,7 +128,7 @@ export default function CheckoutPage() {
                   onClick={handleProceedToPayment}
                   className="w-full py-4 sm:py-5 bg-slate-900 text-white rounded-2xl font-black text-xs sm:text-sm uppercase tracking-[0.2em] hover:bg-slate-800 transition-all flex items-center justify-center gap-3 shadow-lg shadow-slate-900/10"
                 >
-                  <span>Proceed to Payment</span>
+                  <span>Review simulation</span>
                   <ArrowRight size={18} />
                 </button>
 

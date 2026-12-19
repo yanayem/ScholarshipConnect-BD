@@ -98,19 +98,31 @@ When you first open ScholarshipConnectBD, you are greeted by:
 ## Hybrid Business Model
 ScholarshipConnectBD operates on a **Hybrid-Contribution Model** designed to foster community growth while providing premium academic value through a gamified ecosystem.
 
-### 1. ScholarPoints System (Gamified Economy)
-- **Contribution (Submit & Earn)**: Users earn **200 points** for every unique scholarship they submit that is approved by the admin team. This crowdsourcing ensures the database is populated with niche opportunities.
-- **Helpfulness (Solve & Earn)**: Users earn **20 points** when their answer is marked as "Solved" in community discussions, encouraging high-quality peer support.
+### 1. Scholarship reviews and points
 
-### 2. ScholarConnect Pro (Freemium Tier)
-The platform offers a premium tier that users can unlock via two methods:
-1.  **ScholarPoints**: Cost 200 points earned through community contributions.
-2.  **Direct Payment**: Cost 500 BDT (One-time) via the integrated **SSLCommerz** gateway.
+Submit at `/scholarships/add`. Staff review pending entries at `/admin/scholarships`.
+The review endpoint `POST /api/scholarships/{id}/approve/` accepts one decision per submission.
 
-- **Premium Benefits**:
-    - **Unlimited AI Suite**: Unlimited access to SOP drafting and CV optimization tools.
-    - **Priority Matching**: AI-driven alerts for scholarships matching the user's specific profile.
-    - **Verified Pro Badge**: A golden "Verified" badge to increase trust in the community.
+| Action | Points | Review rule |
+| --- | ---: | --- |
+| `approve` | +200 | Verify the official link and confirm a distinct opportunity. |
+| `reject` | 0 | Duplicate, expired, incomplete or unverifiable listing. |
+| `invalid` | −300 | Confirm incorrect or fabricated information and supply a reason in `note`. Balances can become negative. |
+
+The duplicate check compares normalized links and provider/title pairs. Staff must still check aliases, redirects and funding cycles. Prior decisions are not rescored.
+
+### 2. Pro AI and paid passes
+
+At `/upgrade-pro`, redeem 1,000 points for seven days of Pro AI. Redemption spends points only on confirmation. Additional redemptions extend the expiry. The profile exposes `ai_reward_until` and `ai_quota`. Reward access leaves paid membership unchanged. Calendar limits carry over on upgrade.
+
+| Allowance | Free | Pro AI |
+| --- | ---: | ---: |
+| Chat, bios and post edits combined per day | 10 | 100 |
+| SOP generation, review and paraphrasing combined per month | 2 | 20 |
+| CV reviews per month | 2 | 15 |
+| Eligibility checks per month | 3 | 50 |
+
+The 90-day Pro pass is priced at BDT 599. Existing Lifetime members retain unlimited AI requests. Web and mobile checkout simulate activation only with backend DEBUG and ALLOW_MOCK_PAYMENTS enabled. New simulated payments are excluded from completed revenue. Live settlement has not been verified.
 
 ### 3. Mentorship Marketplace
 - **Value Exchange**: Mentorship is a value-added service where experienced scholars guide students.
@@ -122,7 +134,7 @@ The platform offers a premium tier that users can unlock via two methods:
 
 ### Accessing the Admin Portal
 1.  **Security Lock**: Only users with `is_staff` permission can access the portal.
-2.  **Granting Access**: To grant admin access to a user, add their email to `ADMIN_EMAILS` in the backend `.env` file. Alternatively, set `is_staff` and `is_superuser` to True in the Django Admin panel.
+2. Staff access requires an active Django staff account, its Firebase UID in `FIREBASE_ADMIN_UIDS` and a matching verified email. See `docs/STAFF_ACCESS.md`.
 3.  **Login**: Navigate to your profile and tap the "Admin Portal" button. You will be prompted for a secondary **Security Login**. Use your Django admin credentials here (standard Django staff account).
 4.  **Dashboard**: Once inside, the "Stats Summary" gives you a live view of the system's vitals (Total Users, Live Scholarships, etc.).
 
@@ -316,7 +328,7 @@ To run the system locally, ensure the following keys are configured in your `.en
 - `DEBUG`: Set to `True` for development.
 - `MONGO_URI`: Connection string for MongoDB Atlas.
 - `FIREBASE_SERVICE_ACCOUNT_KEY`: Path to your Firebase JSON key.
-- `ADMIN_EMAILS`: Comma-separated list of emails with automatic staff access.
+- Staff access requires an active Django staff account, its Firebase UID in `FIREBASE_ADMIN_UIDS` and a matching verified email. See `docs/STAFF_ACCESS.md`.
 
 ### Running the Project
 
@@ -340,7 +352,7 @@ The backend provides a RESTful interface for all mobile operations. Every reques
 ### Accounts
 - `GET /api/accounts/profile/`: Retrieve current user's academic profile.
 - `PATCH /api/accounts/profile/`: Update profile (supports partial updates & photo uploads).
-- `POST /api/accounts/upgrade-pro/`: Unlock Pro tier using 200 ScholarPoints.
+- `POST /api/accounts/upgrade-pro/`: Redeem 1,000 ScholarPoints for seven days of Pro AI.
 - `GET /api/accounts/autocomplete/`: Real-time suggestions for countries/fields.
 
 ### Payments
@@ -494,7 +506,7 @@ We welcome contributions from the Bangladeshi developer community!
 ## FAQ & Troubleshooting
 
 **Q: I can't see the Admin Portal button.**
-*A: Ensure your email is added to the `ADMIN_EMAILS` list in the backend `.env` file or `is_staff` is set to True in the Django Admin panel.*
+- Staff access requires an active Django staff account, its Firebase UID in `FIREBASE_ADMIN_UIDS` and a matching verified email. See `docs/STAFF_ACCESS.md`.
 
 **Q: My document upload is failing.**
 *A: Check your internet connection and ensure the file size is under 5MB. The app supports JPG, PNG, and PDF formats.*

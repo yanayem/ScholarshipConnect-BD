@@ -79,26 +79,7 @@ export default function SettingsScreen() {
 
   const handleUpgrade = () => {
     if (user?.is_pro) {
-      Alert.alert(
-        'ScholarConnect Pro',
-        'You are already a Pro member! Would you like to reset your status for testing?',
-        [
-          { text: 'Keep Pro', style: 'cancel' },
-          {
-            text: 'Reset Status (Dev)',
-            style: 'destructive',
-            onPress: async () => {
-              setUpdating(true);
-              const res = await apiService.updateProfile({ is_pro: false });
-              if (res.ok) {
-                setUser({ ...user, is_pro: false });
-                Alert.alert('Status Reset', 'Your account is now a Free account again.');
-              }
-              setUpdating(false);
-            }
-          }
-        ]
-      );
+      Alert.alert('ScholarConnect Pro', 'Your Pro membership is active.');
     } else {
       router.push('/upgrade-pro');
     }
@@ -144,7 +125,7 @@ export default function SettingsScreen() {
                     <Text style={styles.premiumSub}>
                         {user?.is_pro 
                             ? (user?.pro_expiry ? `Valid until ${new Date(user.pro_expiry).toLocaleDateString()}` : 'Pro membership is active')
-                            : `Use ${user?.scholar_points || 0}/200 points to unlock`}
+                            : `Use ${user?.scholar_points || 0}/1000 points to unlock`}
                     </Text>
                 </View>
             </View>

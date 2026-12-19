@@ -175,9 +175,12 @@ export default function ScholarshipDetail() {
       ? Math.ceil((new Date(scholarship.deadline).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
       : null;
 
-  const dailyLimit = user?.ai_daily_limit ?? 5;
-  const usedCount = user?.ai_usage_count ?? 0;
-  const remainingCount = Math.max(0, dailyLimit - usedCount);
+  const quotaLabel = (key: "sop" | "eligibility") => {
+    const row = user?.ai_quota?.[key];
+    if (!row) return "View tool";
+    if (row.limit === null) return "Lifetime";
+    return `${Math.max(0, row.limit - row.used)} left this month`;
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -263,22 +266,17 @@ export default function ScholarshipDetail() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-semibold text-slate-900">SOP Helper</p>
-                      {!user?.is_pro && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                          PRO
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-slate-500">Draft your Statement of Purpose</p>
                   </div>
                 </div>
                 <span className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-100 text-slate-600">
-                  {user?.is_pro ? 'Unlimited' : `${remainingCount}/${dailyLimit} left`}
+                  {quotaLabel('sop')}
                 </span>
               </button>
 
               <button
-                onClick={() => router.push(user?.is_pro ? '/ai-tools/eligibility' : '/upgrade-pro')}
+                onClick={() => router.push('/ai-tools/eligibility')}
                 className="flex items-center justify-between gap-3 p-4 bg-white border border-slate-200 rounded-xl hover:border-primary/40 transition text-left"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -288,17 +286,12 @@ export default function ScholarshipDetail() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-semibold text-slate-900">Eligibility Check</p>
-                      {!user?.is_pro && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                          PRO
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-slate-500">Verify your profile match</p>
                   </div>
                 </div>
                 <span className="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-100 text-slate-600">
-                  {user?.is_pro ? 'Unlimited' : `${remainingCount}/${dailyLimit} left`}
+                  {quotaLabel('eligibility')}
                 </span>
               </button>
             </section>

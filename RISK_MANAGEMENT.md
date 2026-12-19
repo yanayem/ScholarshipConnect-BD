@@ -134,7 +134,7 @@ P 2 (Mn)|    2    |      4     |      6     |     8    |        10         |
 - **Proactive Strategy (Preventive):**
   1. **Git Secret Scanning & Strict Guarding:** Keep credentials strictly inside `.env`, ignored by `.gitignore`; execute automated pre-commit hook scanning (`git-secrets`).
   2. **Dual-Gate Admin Verification:** Admin access requires BOTH a valid Firebase token AND a secondary Django Admin credential check (`AdminTokenObtainPairView`).
-  3. **Email White-listing Enforcement:** Backend limits auto-staff privileges to exact emails matched in the `ADMIN_EMAILS` environment variable.
+  - Staff access requires an active Django staff account, its Firebase UID in `FIREBASE_ADMIN_UIDS` and a matching verified email. See `docs/STAFF_ACCESS.md`.
 - **Reactive Strategy (Incident Response):**
   1. **Instant Key Revocation:** Revoke compromised keys immediately via Firebase Console and issue new credentials.
   2. **Automated Server Secret Cycle:** Trigger zero-downtime secret rotation on production environment (Vercel / Cloud Host) and audit recent admin activity logs (`ActivityLog`).

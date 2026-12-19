@@ -12,7 +12,9 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from django.core.cache import cache
 from django.apps import apps
-from .models import Scholarship
+from .models import Scholarship, SubmissionDecision
+from .rewards import check_unique, label, adjust_points, AWARD, PENALTY
+from django.db import transaction, IntegrityError
 from .serializers import ScholarshipSerializer
 from accounts.models import Profile
 from notifications.utils import send_notification
@@ -39,6 +41,9 @@ class IsAdminOrOwner(permissions.BasePermission):
     def __init__(self):
         super(IsAdminOrOwner, self).__init__()
 
+    def has_permission(self, request, view):
+        return request.method in permissions.SAFE_METHODS or request.user.is_authenticated
+
     def has_object_permission(self, request, view, obj):
         # Read permissions are allowed to any request
         if request.method in permissions.SAFE_METHODS:
@@ -46,7 +51,7 @@ class IsAdminOrOwner(permissions.BasePermission):
 
         # Write permissions are only allowed to the submitter or staff
         return (request.user and request.user.is_authenticated) and (
-            request.user.is_staff or obj.submitted_by == request.user
+            request.user.is_staff or (obj.status == "pending" and obj.submitted_by == request.user)
         )
 
 @extend_schema_view(
@@ -247,61 +252,57 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
         if not request.user.is_staff:
             return Response({"error": "Admin access required"}, status=status.HTTP_403_FORBIDDEN)
 
-        try:
-            scholarship = self.get_object()
-            action_type = str(request.data.get('action', '')).lower()
-            note = request.data.get('note', '').strip()
-            previous_status = scholarship.status
-            
-            if action_type == 'approve':
-                action_verb = 'approved'
-                action_title = 'Approved'
-                scholarship.status = 'active'
-            elif action_type == 'reject':
-                if previous_status == 'active':
-                    return Response({"error": "Approved scholarships cannot be rejected."}, status=status.HTTP_400_BAD_REQUEST)
-                action_verb = 'rejected'
-                action_title = 'Rejected'
-                scholarship.status = 'rejected'
-                scholarship.admin_note = note
-            else:
-                return Response({"error": "Invalid action. Use 'approve' or 'reject'."}, status=status.HTTP_400_BAD_REQUEST)
-            
-            scholarship.save()
+        item = self.get_object()
+        action_type = str(request.data.get("action", "")).lower()
+        note = str(request.data.get("note") or "").strip()
+        if action_type not in {"approve", "reject", "invalid"}:
+            return Response({"error": "Unknown review decision."}, status=400)
+        if item.status != "pending":
+            return Response({"error": "Already reviewed."}, status=409)
+        if item.submitted_by_id == request.user.pk:
+            return Response({"error": "Another reviewer must decide."}, status=403)
+        if action_type == "invalid" and not note:
+            return Response({"error": "Explain the incorrect or fake information."}, status=400)
 
-            # Points System Logic
-            if previous_status == 'pending' and scholarship.submitted_by:
-                try:
-                    profile = Profile.objects.get(user=scholarship.submitted_by)
-                    points_change = 200 if scholarship.status == 'active' else -50
-                    
-                    profile.scholar_points += points_change
-                    profile.save(update_fields=['scholar_points'])
-                    
-                    # Notification
-                    display_points = abs(points_change)
-                    points_text = "awarded" if points_change > 0 else "deducted"
-                    msg = f"Your submission '{scholarship.title}' has been {action_verb}. {display_points} ScholarPoints {points_text}."
-                    
-                    if note:
-                        msg += f" Note: {note}"
-                    
-                    send_notification(
-                        user=scholarship.submitted_by,
-                        title=f"Scholarship {action_title}",
-                        message=msg,
-                        scholarship_id=scholarship.id
-                    )
-                except Exception as e:
-                    print(f"Points update error: {e}")
-            
-            return Response({
-                "message": f"Scholarship {action_type}d successfully", 
-                "status": scholarship.status,
-                "points_updated": True if previous_status == 'pending' and scholarship.submitted_by else False
-            })
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        approved = action_type == "approve"
+        result = "active" if approved else "rejected"
+        delta = {"approve": AWARD, "invalid": -PENALTY, "reject": 0}[action_type]
+        if not item.submitted_by_id:
+            delta = 0
+        source = check_unique(item) if approved else f"rejected:{item.pk}"
+        identity = (f"{label(item.provider)}:{label(item.title)}"
+                    if approved and label(item.provider) else source)
+        try:
+            with transaction.atomic():
+                decision = SubmissionDecision.objects.create(
+                    submission=item.pk, source=source, identity=identity,
+                    contributor=item.submitted_by_id, reviewer=request.user.pk,
+                    points=delta, reason=note,
+                )
+                updated = Scholarship.objects.filter(pk=item.pk, status="pending").update(
+                    status=result, admin_note=note, updated_at=timezone.now())
+                if not updated:
+                    decision.delete()
+                    return Response({"error": "Already reviewed."}, status=409)
+                if delta:
+                    try:
+                        adjust_points(item.submitted_by, delta)
+                    except Exception:
+                        # Standalone MongoDB does not roll back cross-collection writes.
+                        Scholarship.objects.filter(pk=item.pk, status=result).update(status="pending", admin_note="")
+                        decision.delete()
+                        raise
+        except IntegrityError:
+            return Response({"error": "Duplicate scholarship or prior review."}, status=409)
+
+        if item.submitted_by_id:
+            title = "Scholarship approved" if approved else "Scholarship rejected"
+            transaction.on_commit(lambda: send_notification(
+                user=item.submitted_by, title=title, scholarship_id=item.pk,
+                message=f"{item.title} — {delta:+d} ScholarPoints. {note}".strip()
+            ))
+        return Response({"message": "Review recorded.", "status": result,
+                         "points_updated": bool(delta), "points_change": delta})
 
     @action(detail=False, methods=['post'], url_path='bulk-upload', permission_classes=[permissions.IsAdminUser], throttle_classes=[SensitiveActionThrottle])
     def bulk_upload(self, request):

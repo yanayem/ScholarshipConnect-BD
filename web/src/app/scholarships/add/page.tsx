@@ -232,7 +232,7 @@ export default function AddScholarshipPage() {
 
           <header className="mb-8">
             <h1 className="text-xl sm:text-3xl font-bold text-slate-900 mb-2 tracking-tight">Submit Scholarship</h1>
-            <p className="text-slate-500 text-sm font-medium">Add a new opportunity manually, paste a website link, or auto-fill with AI.</p>
+            <p className="text-slate-500 text-sm font-medium">Earn 200 points per unique scholarship approved by staff. Confirmed fake or incorrect submissions cost 300 points, even below zero. Duplicates earn zero. Redeem 1,000 points for 7 days of Pro AI.</p>
           </header>
 
           {/* Smart AI Auto-Fill Container (1-Click URL + Raw Notice) - Commented Out */}

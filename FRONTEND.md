@@ -51,7 +51,7 @@ Expo Router uses file-based routing. The folder structure mirrors the app's navi
     *   Django receives the token.
     *   It sends the token to Firebase Admin SDK to verify it's real.
     *   If valid, Django finds or creates a user with that Firebase UID.
-    *   If the email matches `ADMIN_EMAILS` in `.env`, the user is granted staff access.
+    - Staff access requires an active Django staff account, its Firebase UID in `FIREBASE_ADMIN_UIDS` and a matching verified email. See `docs/STAFF_ACCESS.md`.
 
 ---
 

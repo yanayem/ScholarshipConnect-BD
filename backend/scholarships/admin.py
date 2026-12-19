@@ -6,8 +6,8 @@ class ScholarshipAdmin(admin.ModelAdmin):
     list_display = ('title', 'provider', 'country', 'level', 'deadline', 'status', 'is_featured', 'is_active')
     search_fields = ('title', 'provider', 'country', 'category')
     list_filter = ('status', 'is_featured', 'country', 'category', 'deadline', 'level')
-    list_editable = ('status', 'is_featured', 'deadline')
-    readonly_fields = ('created_at', 'updated_at')
+    list_editable = ('is_featured', 'deadline')
+    readonly_fields = ('status', 'submitted_by', 'created_at', 'updated_at')
     
     fieldsets = (
         ('Basic Information', {

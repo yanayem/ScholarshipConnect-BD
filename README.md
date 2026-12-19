@@ -132,15 +132,8 @@ Recently, the platform underwent a significant UI/UX overhaul to meet global aca
 - **Advanced Analytics**: Interactive charts and progress bars showing user trends, top scholarship countries, and engagement rates.
 - **Activity Logs**: A transparent audit trail tracking every admin action for accountability.
 
-### Hybrid Monetization & Pro Tier (New)
-- **ScholarConnect Pro**: A premium subscription model inspired by LinkedIn.
-- **In-App Payments**: Integrated **SSLCommerz** gateway allowing students to upgrade via **bKash**, Rocket, Nagad, or Cards.
-- **In-App WebView**: A seamless, secure payment experience that remains entirely within the mobile application.
-- **Pro-Exclusive Features**:
-  - **Unlimited AI Suite**: Unlimited SOP writing and CV reviewing.
-  - **Priority AI Matchmaker**: Advanced NLP matching with higher precision.
-  - **Verified Pro Badge**: Golden badge for increased visibility and trust.
-- **Gamified Upgrade**: Active community members can still unlock Pro using **200 ScholarPoints**.
+### ScholarPoints and Pro AI
+See [business rules](#business--monetization-model) for redemption and review criteria.
 
 ### Scholar Network (LinkedIn Style)
 - **Dual-Tab Feed**: Redesigned community hub with "Feed" (Discussions) and "Network" (Mentors).
@@ -152,19 +145,31 @@ Recently, the platform underwent a significant UI/UX overhaul to meet global aca
 ## Business & Monetization Model
 ScholarshipConnectBD operates on a **Hybrid-Contribution Model** designed to foster community growth while providing premium academic value.
 
-### 1. Gamified Ecosystem (ScholarPoints)
-- **Contribution Earning**: Users earn **200 points** for contributing verified scholarships and **50 points** deducted for invalid submissions.
-- **Community Driven**: This crowdsourcing ensures the database is always updated with the latest niche opportunities.
+### 1. Scholarship reviews and points
 
-### 2. ScholarConnect Pro (Freemium)
-The platform offers a premium tier that users can unlock via two methods:
-1.  **ScholarPoints**: Cost 200 points earned through community contributions.
-2.  **Direct Payment**: Cost 500 BDT (One-time) via the integrated **SSLCommerz** gateway.
+Submit at `/scholarships/add`. Staff review pending entries at `/admin/scholarships`.
+The review endpoint `POST /api/scholarships/{id}/approve/` accepts one decision per submission.
 
-- **Premium Benefits**:
-  - **Unlimited AI Suite**: Unlimited access to SOP drafting and CV optimization tools.
-  - **Priority Matching**: AI-driven alerts for scholarships matching the user's specific profile.
-  - **Verified Pro Badge**: A golden "Verified" badge to increase trust in the community.
+| Action | Points | Review rule |
+| --- | ---: | --- |
+| `approve` | +200 | Verify the official link and confirm a distinct opportunity. |
+| `reject` | 0 | Duplicate, expired, incomplete or unverifiable listing. |
+| `invalid` | −300 | Confirm incorrect or fabricated information and supply a reason in `note`. Balances can become negative. |
+
+The duplicate check compares normalized links and provider/title pairs. Staff must still check aliases, redirects and funding cycles. Prior decisions are not rescored.
+
+### 2. Pro AI and paid passes
+
+At `/upgrade-pro`, redeem 1,000 points for seven days of Pro AI. Redemption spends points only on confirmation. Additional redemptions extend the expiry. The profile exposes `ai_reward_until` and `ai_quota`. Reward access leaves paid membership unchanged. Calendar limits carry over on upgrade.
+
+| Allowance | Free | Pro AI |
+| --- | ---: | ---: |
+| Chat, bios and post edits combined per day | 10 | 100 |
+| SOP generation, review and paraphrasing combined per month | 2 | 20 |
+| CV reviews per month | 2 | 15 |
+| Eligibility checks per month | 3 | 50 |
+
+The 90-day Pro pass is priced at BDT 599. Existing Lifetime members retain unlimited AI requests. Web and mobile checkout simulate activation only with backend DEBUG and ALLOW_MOCK_PAYMENTS enabled. New simulated payments are excluded from completed revenue. Live settlement has not been verified.
 
 ### 3. Mentorship Marketplace
 - **Verified Expertise**: Mentors are vetted by admins and can build a professional reputation within the platform.
@@ -361,7 +366,7 @@ cd backend
 python -m venv venv
 .\venv\Scripts\activate
 pip install -r requirements.txt
-# Configure .env with MONGO_URI, FIREBASE_SERVICE_ACCOUNT_KEY, and ADMIN_EMAILS
+# Configure .env with MONGODB_URI, FIREBASE_SERVICE_ACCOUNT_KEY, and FIREBASE_ADMIN_UIDS (see docs/STAFF_ACCESS.md)
 python manage.py migrate
 python manage.py runserver
 ```

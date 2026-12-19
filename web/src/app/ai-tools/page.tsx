@@ -104,7 +104,7 @@ export default function AIToolsPage() {
            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl"></div>
            <h2 className="text-xl sm:text-3xl font-bold mb-6 relative z-10">Unlock the Full Power of ScholarAI</h2>
            <p className="text-white/80 max-w-xl mx-auto mb-10 relative z-10">
-              Upgrade to Pro to get unlimited access to all AI tools, including professional SOP drafting and personalized CV reviews.
+              Get 20 SOP actions, 15 CV reviews and 50 eligibility checks per month with a 90-day Pro pass.
            </p>
            <Link href="/upgrade-pro" className="inline-block bg-white text-primary px-10 py-4 rounded-2xl font-black shadow-xl hover:scale-105 transition-transform relative z-10">
               Upgrade to Pro Now

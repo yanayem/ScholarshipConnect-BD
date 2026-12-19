@@ -34,6 +34,7 @@ export default function AdminScholarshipsPage() {
 
   // Reject Modal
   const [rejectingItem, setRejectingItem] = useState<any | null>(null);
+  const [invalid, setInvalid] = useState(false);
   const [rejectionNote, setRejectionNote] = useState('');
 
   // Confirmation Modal for Approval or Deletion
@@ -133,10 +134,10 @@ export default function AdminScholarshipsPage() {
     setProcessingId(rejectingItem.id);
 
     try {
-      const res = await apiService.approveScholarship(rejectingItem.id, 'reject', rejectionNote);
+      const res = await apiService.approveScholarship(rejectingItem.id, invalid ? 'invalid' : 'reject', rejectionNote);
       if (res.ok) {
         setRejectingItem(null);
-        setRejectionNote('');
+        setInvalid(false); setRejectionNote('');
         fetchScholarships();
       } else {
         alert((res.data as any)?.error || 'Failed to reject scholarship.');
@@ -318,7 +319,7 @@ export default function AdminScholarshipsPage() {
                             </Link>
 
                             {/* Approve Button */}
-                            {s.status !== 'active' && (
+                            {s.status === 'pending' && (
                               <button
                                 onClick={() => handleApproveClick(s)}
                                 disabled={processingId === s.id}
@@ -335,7 +336,7 @@ export default function AdminScholarshipsPage() {
                               <button
                                 onClick={() => {
                                   setRejectingItem(s);
-                                  setRejectionNote('');
+                                  setInvalid(false); setRejectionNote('');
                                 }}
                                 disabled={processingId === s.id}
                                 className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 rounded-lg font-bold text-[11px] flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
@@ -376,8 +377,13 @@ export default function AdminScholarshipsPage() {
               Provide a reason or feedback for rejecting <span className="font-semibold text-slate-800">"{rejectingItem.title}"</span>. The submitter will receive a notification.
             </p>
 
+            <label className="flex items-center gap-2 text-sm text-rose-700 mb-3">
+              <input type="checkbox" checked={invalid} onChange={e => setInvalid(e.target.checked)} />
+              Confirmed fake or incorrect (−300 points, reason required). Leave unchecked for duplicates or incomplete entries (0 points).
+            </label>
             <textarea
               rows={4}
+              required={invalid}
               value={rejectionNote}
               onChange={(e) => setRejectionNote(e.target.value)}
               placeholder="e.g. Incomplete circular information, duplicate entry, or invalid official link..."
@@ -395,7 +401,7 @@ export default function AdminScholarshipsPage() {
               <button
                 type="button"
                 onClick={handleRejectSubmit}
-                disabled={processingId === rejectingItem.id}
+                disabled={processingId === rejectingItem.id || (invalid && !rejectionNote.trim())}
                 className="px-5 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 transition-all cursor-pointer disabled:opacity-50"
               >
                 {processingId === rejectingItem.id ? 'Rejecting...' : 'Confirm Rejection'}

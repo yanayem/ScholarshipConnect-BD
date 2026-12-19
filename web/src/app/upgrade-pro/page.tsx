@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Zap,
   Star,
-  Users,
   ArrowRight,
   Sparkles,
   Crown,
@@ -20,14 +19,13 @@ import {
 } from 'lucide-react';
 
 const BENEFITS = [
-  { title: 'Unlimited AI Tools', desc: 'SOP Helper, CV Reviewer & Live Support without daily limits.', icon: Zap, color: 'text-blue-600 bg-blue-50 border-blue-100' },
-  { title: 'Priority Matching', desc: 'Be the first to know about scholarships tailored to your profile.', icon: Star, color: 'text-amber-600 bg-amber-50 border-amber-100' },
-  { title: 'Verified Badge', desc: 'Stand out in the community with a gold ScholarConnect badge.', icon: ShieldCheck, color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
-  // { title: 'Expert Consultations', desc: 'Direct access to premium mentorship sessions.', icon: Users, color: 'text-purple-600 bg-purple-50 border-purple-100' },
+  { title: 'Daily AI requests', desc: '100 per day for chat, bios and post edits combined. Free includes 10.', icon: Zap, color: 'text-blue-600 bg-blue-50 border-blue-100' },
+  { title: 'Monthly writing tools', desc: '20 SOP actions and 15 CV reviews per month. Free includes 2 of each.', icon: Star, color: 'text-amber-600 bg-amber-50 border-amber-100' },
+  { title: 'Eligibility checks', desc: '50 checks per month. Free includes 3. Confirm requirements with the provider.', icon: ShieldCheck, color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
 ];
 
 export default function UpgradeProPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, refreshProfile, loading: authLoading } = useAuth();
   const router = useRouter();
   const [processing, setProcessing] = useState(false);
 
@@ -37,32 +35,21 @@ export default function UpgradeProPage() {
     return null;
   }
 
-  const handleDevToggle = async (active: boolean) => {
-    setProcessing(true);
-    const res = await apiService.updateProfile({ is_pro: active });
-    if (res.ok) {
-      alert(active ? 'Pro status activated (Testing)!' : 'Pro status cancelled (Testing)!');
-      window.location.reload();
-    } else {
-      alert('Failed to update status');
-    }
-    setProcessing(false);
-  };
-
   const handlePointUpgrade = async () => {
-    const cost = 200;
-    const userPoints = (user as any).scholar_points || 0;
+    const cost = 1000;
+    const userPoints = (user as {scholar_points?: number}).scholar_points || 0;
 
     if (userPoints < cost) {
       alert(`Insufficient Points. You need ${cost} points. You currently have ${userPoints}.`);
       return;
     }
 
-    if (window.confirm(`Unlock Pro for ${cost} ScholarPoints?`)) {
+    if (window.confirm(`Unlock 7 days of Pro AI for ${cost} ScholarPoints?`)) {
       setProcessing(true);
       const res = await apiService.upgradeWithPoints();
       if (res.ok) {
-        alert('Success! Welcome to ScholarConnect Pro.');
+        await refreshProfile();
+        alert('Success! Added 7 days of Pro AI.');
         router.push('/profile');
       } else {
         alert(res.data.error || 'Upgrade failed.');
@@ -83,7 +70,7 @@ export default function UpgradeProPage() {
                 ScholarConnect Premium
              </div>
              <h1 className="text-4xl md:text-6xl font-bold text-slate-900 tracking-tight leading-tight">Level up your scholarship journey.</h1>
-             <p className="text-slate-500 font-medium text-lg leading-relaxed">Unlock exclusive tools and priority support to secure your international education dreams.</p>
+             <p className="text-slate-500 font-medium text-lg leading-relaxed">Earn 200 points per unique scholarship approved by staff. Confirmed fake or incorrect submissions cost 300 points, even below zero. Duplicates earn zero. Redeem 1,000 points for 7 days of Pro AI.</p>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-16 items-start">
@@ -106,24 +93,27 @@ export default function UpgradeProPage() {
              <div className="space-y-8">
                 <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-8">Choose your plan</h2>
 
+                {user.ai_reward_until && Date.parse(user.ai_reward_until) > Date.now() && (
+                  <p className="text-sm font-bold text-teal-700">Pro AI until {new Date(user.ai_reward_until).toLocaleString()}</p>
+                )}
                 {/* Option 1: ScholarPoints */}
-                <div className={`border-[3px] rounded-lg p-10 transition-all relative overflow-hidden bg-white ${((user as any).scholar_points || 0) >= 200 ? 'border-primary' : 'border-slate-200'}`}>
+                <div className={`border-[3px] rounded-lg p-10 transition-all relative overflow-hidden bg-white ${((user as {scholar_points?: number}).scholar_points || 0) >= 1000 ? 'border-primary' : 'border-slate-200'}`}>
                    <div className="relative z-10 flex justify-between items-start">
                       <div className="space-y-6">
                          <div>
                             <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-2">Community Special</p>
-                            <h3 className="text-3xl font-black text-slate-900">200 Points</h3>
-                            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mt-1">7 Days Pro Access</p>
+                            <h3 className="text-3xl font-black text-slate-900">1,000 Points</h3>
+                            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mt-1">7 days of Pro AI</p>
                          </div>
                          <div className="space-y-2">
                             <p className="text-xs font-bold text-slate-900 flex items-center gap-2">
                                <CheckCircle2 size={16} className="text-emerald-500" />
-                               Current Balance: {(user as any).scholar_points || 0} pts
+                               Balance: {(user as {scholar_points?: number}).scholar_points || 0} pts
                             </p>
                          </div>
                          <button
                            onClick={handlePointUpgrade}
-                           disabled={processing || ((user as any).scholar_points || 0) < 200}
+                           disabled={processing || ((user as {scholar_points?: number}).scholar_points || 0) < 1000}
                            className="w-full sm:w-auto px-10 py-4 bg-primary text-white rounded-lg font-black text-xs uppercase tracking-widest hover:bg-primary/90 transition-all disabled:bg-slate-200 shadow-xl shadow-primary/20"
                          >
                            Redeem Points
@@ -140,13 +130,13 @@ export default function UpgradeProPage() {
                       <div className="space-y-6">
                          <div>
                             <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-2">Instant Access</p>
-                            <h3 className="text-3xl font-black text-slate-900">500 BDT</h3>
-                            <p className="text-xs text-slate-400 font-black uppercase tracking-wider mt-1">30 Days Pro Access</p>
+                            <h3 className="text-3xl font-black text-slate-900">599 BDT</h3>
+                            <p className="text-xs text-slate-400 font-black uppercase tracking-wider mt-1">90 Days Pro Access</p>
                          </div>
                          <div className="space-y-2">
                             <p className="text-xs font-bold text-slate-700 flex items-center gap-2">
                                <CheckCircle2 size={16} className="text-emerald-500" />
-                               SSLCommerz Secure Payment
+                               One payment · No auto-renewal
                             </p>
                          </div>
                          <Link
@@ -166,34 +156,6 @@ export default function UpgradeProPage() {
                    Secure 256-bit encryption. SSLCommerz Verified.
                 </p>
 
-                {/* Developer / Testing Controls */}
-                <div className="border border-dashed border-amber-300 rounded-lg p-6 bg-amber-50/50 space-y-3 mt-6">
-                   <p className="text-xs font-bold text-amber-800 flex items-center gap-2">
-                     <Sparkles size={14} /> Developer / Testing Controls
-                   </p>
-                   <p className="text-[11px] text-amber-700">
-                     Current Status: <span className="font-bold">{user.is_pro ? 'Pro Active' : 'Free Plan'}</span>
-                   </p>
-                   <div className="flex gap-3">
-                     {!user.is_pro ? (
-                       <button
-                         onClick={() => handleDevToggle(true)}
-                         disabled={processing}
-                         className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded font-bold text-xs shadow-sm transition-all"
-                       >
-                         Activate Pro (Dev Test)
-                       </button>
-                     ) : (
-                       <button
-                         onClick={() => handleDevToggle(false)}
-                         disabled={processing}
-                         className="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded font-bold text-xs shadow-sm transition-all"
-                       >
-                         Cancel Pro Membership (Dev Test)
-                       </button>
-                     )}
-                   </div>
-                </div>
              </div>
           </div>
         </div>

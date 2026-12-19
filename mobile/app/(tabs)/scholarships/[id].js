@@ -338,7 +338,7 @@ export default function ScholarshipDetails() {
                         <Text style={styles.aiToolText}>AI SOP Helper</Text>
                         {!user?.is_pro && (
                             <Pressable onPress={() => router.push('/upgrade-pro')}>
-                                <View style={styles.proBadgeSmall}><Text style={styles.proBadgeText}>PRO: UNLOCK</Text></View>
+                                <View style={styles.proBadgeSmall}><Text style={styles.proBadgeText}>2 FREE / MONTH</Text></View>
                             </Pressable>
                         )}
                     </View>
@@ -347,13 +347,6 @@ export default function ScholarshipDetails() {
                 <TouchableOpacity
                     style={styles.aiToolBtn}
                     onPress={async () => {
-                        if (!user?.is_pro) {
-                            Alert.alert('Pro Feature', 'Deep Eligibility Analysis is a Pro feature. Please upgrade to unlock unlimited AI insights.', [
-                                { text: 'Cancel', style: 'cancel' },
-                                { text: 'Upgrade to Pro', onPress: () => router.push('/upgrade-pro') }
-                            ]);
-                            return;
-                        }
                         showToast('AI Analyzing Eligibility...', 'info');
                         const res = await apiService.aiCheckEligibility(id);
                         if (res.ok) {
@@ -367,7 +360,7 @@ export default function ScholarshipDetails() {
                     <View>
                         <Text style={styles.aiToolText}>Eligibility Check</Text>
                         {!user?.is_pro && (
-                            <View style={styles.proBadgeSmall}><Text style={styles.proBadgeText}>PRO: UNLOCK</Text></View>
+                            <View style={styles.proBadgeSmall}><Text style={styles.proBadgeText}>3 FREE / MONTH</Text></View>
                         )}
                     </View>
                 </TouchableOpacity>

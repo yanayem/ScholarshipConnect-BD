@@ -56,7 +56,7 @@ const MANUAL_SECTIONS: ManualSection[] = [
       },
       {
         q: 'Is ScholarshipConnect BD free to use?',
-        a: 'Yes! Core features including scholarship searches, profile management, document vault, community discussions, and daily free AI generations are 100% free. Pro Membership unlocks unlimited AI tools and priority matching.'
+        a: 'Yes! Core features including scholarship searches, profile management, document vault, community discussions, and daily free AI generations are 100% free. Pro raises AI usage limits.'
       }
     ]
   },
@@ -92,7 +92,7 @@ const MANUAL_SECTIONS: ManualSection[] = [
       },
       {
         q: 'What are the daily AI usage limits?',
-        a: 'Free accounts receive 5 AI operations per day (resetting every 24 hours). Pro members enjoy unlimited AI SOP drafting, bio generation, and eligibility checks.'
+        a: 'Free / Pro limits are 10 / 100 chat, bio and post requests per day. Monthly limits are 2 / 20 SOP actions, 2 / 15 CV reviews and 3 / 50 eligibility checks.'
       },
       {
         q: 'How does the Scholarship Matchmaker score eligibility?',
@@ -116,7 +116,7 @@ const MANUAL_SECTIONS: ManualSection[] = [
       },
       {
         q: 'How do ScholarPoints work?',
-        a: 'You earn ScholarPoints by answering peer questions in community discussions, sharing application tips, or helping other applicants. Points can be redeemed for Pro status!'
+        a: 'You earn ScholarPoints by answering peer questions in community discussions, sharing application tips, or helping other applicants. Redeem 1,000 points for 7 days of Pro AI.'
       }
     ]
   },
@@ -128,11 +128,11 @@ const MANUAL_SECTIONS: ManualSection[] = [
     items: [
       {
         q: 'What are the benefits of Scholar Pro?',
-        a: 'Pro members get unlimited AI SOP generation, priority scholarship matching (up to 10 top matches), early deadline alerts, and a verified gold scholar badge.'
+        a: 'Free / Pro limits are 10 / 100 chat, bio and post requests per day. Monthly limits are 2 / 20 SOP actions, 2 / 15 CV reviews and 3 / 50 eligibility checks.'
       },
       {
         q: 'How can I pay for Scholar Pro in Bangladesh?',
-        a: 'We support local payment options including bKash, Nagad, Bangla QR, and local credit/debit cards, as well as ScholarPoints redemption (200 points).'
+        a: 'A 90-day pass costs 599 BDT. Redeem 1,000 points for 7 days of Pro AI.'
       }
     ]
   },

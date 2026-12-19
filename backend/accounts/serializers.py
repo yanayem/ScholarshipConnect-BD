@@ -7,8 +7,8 @@ from django.db import DatabaseError
 from .models import Profile, AdminActivityLog
 
 class ProfileSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(source='user.username', required=False, validators=[])
-    email = serializers.EmailField(source='user.email', required=False, allow_blank=True, validators=[])
+    username = serializers.CharField(source='user.username', read_only=True)
+    email = serializers.EmailField(source='user.email', read_only=True)
     user = serializers.PrimaryKeyRelatedField(read_only=True)
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     is_staff = serializers.BooleanField(source='user.is_staff', read_only=True)
@@ -33,9 +33,9 @@ class ProfileSerializer(serializers.ModelSerializer):
             'bio', 'linkedin_url', 'github_url', 'facebook_url', 'google_scholar_url',
             'profile_picture', 'profile_picture_url', 'avatar_url', 'updated_at',
             'scholar_points', 'is_pro', 'pro_expiry', 'is_mentor', 'mentorship_bio', 'expertise_areas',
-            'skills', 'achievements', 'rating', 'reviews_count', 'ai_usage_count', 'ai_daily_limit'
+            'skills', 'achievements', 'rating', 'reviews_count', 'ai_usage_count', 'ai_daily_limit', 'ai_quota', 'ai_reward_until'
         ]
-        read_only_fields = ['id', 'is_staff', 'is_superuser', 'avatar_url', 'updated_at', 'scholar_points', 'pro_expiry', 'rating', 'reviews_count', 'ai_usage_count', 'ai_daily_limit']
+        read_only_fields = ['id', 'is_staff', 'is_superuser', 'avatar_url', 'updated_at', 'scholar_points', 'pro_expiry', 'rating', 'reviews_count', 'ai_usage_count', 'ai_daily_limit', 'ai_quota', 'ai_reward_until']
         extra_kwargs = {
             'date_of_birth': {'allow_null': True, 'required': False},
         }
@@ -46,14 +46,17 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.IntegerField())
     def get_ai_usage_count(self, obj):
-        from django.utils import timezone
-        if getattr(obj, 'last_ai_reset', None) != timezone.now().date():
-            return 0
-        return getattr(obj, 'ai_usage_count', 0) or 0
+        return self.get_ai_quota(obj)["chat"]["used"]
+
+    ai_quota = serializers.SerializerMethodField()
+
+    def get_ai_quota(self, obj):
+        from ai_assistant.policy import usage
+        return usage(obj)
 
     @extend_schema_field(serializers.IntegerField())
     def get_ai_daily_limit(self, obj):
-        return 5
+        return self.get_ai_quota(obj)["chat"]["limit"] or 0
 
     @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_avatar_url(self, obj):
@@ -170,26 +173,9 @@ class ProfileSerializer(serializers.ModelSerializer):
         raise serializers.ValidationError("Date has wrong format. Use YYYY-MM-DD (e.g. 2000-01-31).")
 
     def update(self, instance, validated_data):
-        # Handle nested User data (email, username) mapped via source='user.xxx'
-        user_data = validated_data.pop('user', {})
-        new_email = user_data.get('email')
-        new_username = user_data.get('username')
-
-        user_updated = False
-        if new_email and instance.user.email != new_email:
-            if User.objects.exclude(pk=instance.user.pk).filter(email=new_email).exists():
-                raise serializers.ValidationError({"email": "This email is already in use by another account."})
-            instance.user.email = new_email
-            user_updated = True
-
-        if new_username and instance.user.username != new_username:
-            if User.objects.exclude(pk=instance.user.pk).filter(username=new_username).exists():
-                raise serializers.ValidationError({"username": "This username is already taken."})
-            instance.user.username = new_username
-            user_updated = True
-        
-        if user_updated:
-            instance.user.save()
+        # Only account and billing services may change identity or entitlements.
+        for key in ("user", "is_pro", "pro_expiry", "scholar_points", "is_currently_pro"):
+            validated_data.pop(key, None)
 
         # Handle profile_picture deletion or update
         if 'profile_picture' in validated_data:
@@ -203,15 +189,6 @@ class ProfileSerializer(serializers.ModelSerializer):
             else:
                 # New image uploaded
                 instance.profile_picture = image_data
-
-        # Handle explicit is_pro update from initial data
-        if hasattr(self, 'initial_data') and 'is_pro' in self.initial_data:
-            is_pro_val = self.initial_data['is_pro']
-            if is_pro_val is False or is_pro_val == 'false' or is_pro_val == 0:
-                instance.is_pro = False
-                instance.pro_expiry = None
-            elif is_pro_val is True or is_pro_val == 'true' or is_pro_val == 1:
-                instance.is_pro = True
 
         # Update remaining Profile fields
         for attr, value in validated_data.items():
@@ -227,7 +204,12 @@ class ProfileSerializer(serializers.ModelSerializer):
 
             setattr(instance, attr, value)
         
-        instance.save()
+        # Avoid writing stale membership state during a concurrent payment.
+        changed = set(validated_data)
+        if 'profile_picture' in changed:
+            changed.add('profile_picture_url')
+        if changed:
+            instance.save(update_fields=changed | {'updated_at'})
         return instance
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -289,6 +271,16 @@ class UserSerializer(serializers.ModelSerializer):
         return ProfileSerializer(profile, context=self.context).data
 
     def to_representation(self, instance):
+        viewer = getattr(self.context.get("request"), "user", None)
+        if not getattr(viewer, "is_staff", False) and getattr(viewer, "pk", None) != instance.pk:
+            profile = getattr(instance, "profile", None)
+            public = {key: getattr(profile, key, "") for key in (
+                "full_name", "bio", "university", "academic_level", "department",
+                "is_mentor", "mentorship_bio", "expertise_areas",
+            )}
+            return {"id": instance.pk, "full_name": public["full_name"],
+                    "avatar_url": self.get_avatar_url(instance), "is_staff": instance.is_staff,
+                    "profile": public}
         rep = super().to_representation(instance)
         if rep.get('email'):
             rep['email'] = rep['email'].lower()

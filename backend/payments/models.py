@@ -7,6 +7,7 @@ class Payment(models.Model):
         ('PENDING', 'Pending'),
         ('COMPLETED', 'Completed'),
         ('FAILED', 'Failed'),
+        ('SIMULATED', 'Simulated'),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)

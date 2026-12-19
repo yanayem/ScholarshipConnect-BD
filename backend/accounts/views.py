@@ -51,7 +51,7 @@ class AdminTokenObtainPairSerializer(TokenObtainPairSerializer):
         
         Profile.objects.get_or_create(user=self.user)
 
-        if not self.user.is_staff:
+        if not self.user.is_staff or self.user.username not in settings.FIREBASE_ADMIN_UIDS:
             raise exceptions.PermissionDenied("Only staff members can log in here.")
         return data
 
@@ -185,6 +185,14 @@ class UserListView(generics.ListAPIView):
     def get_queryset(self):
         queryset = User.objects.all().order_by('-date_joined')
         
+        # Students need support contacts, not the full account directory.
+        if not self.request.user.is_staff:
+            if not settings.FIREBASE_ADMIN_UIDS:
+                return queryset.none()
+            # Djongo cannot reliably translate boolean predicates.
+            contacts = queryset.filter(username__in=list(settings.FIREBASE_ADMIN_UIDS))
+            return [contact for contact in contacts if contact.is_active and contact.is_staff]
+
         # Allow filtering by staff status
         is_staff_param = self.request.query_params.get('is_staff')
         if is_staff_param:
@@ -306,7 +314,7 @@ class UpgradeToProView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(
-        summary="Upgrade User to Pro",
+        summary="Redeem 1,000 points for seven days of Pro AI",
         tags=["Accounts"],
         request=None,
         responses={200: inline_serializer('UpgradeToProResponse', fields={
@@ -319,20 +327,15 @@ class UpgradeToProView(APIView):
     )
     def post(self, request):
         profile = request.user.profile
-        cost = 200
-        duration_days = 7
-        if profile.scholar_points < cost:
-            return Response({"error": "Insufficient points."}, status=status.HTTP_400_BAD_REQUEST)
-        profile.upgrade_to_pro(duration_days)
-        profile.scholar_points -= cost
-        profile.save()
-        expiry_str = profile.pro_expiry.strftime('%Y-%m-%d') if profile.pro_expiry else None
-        send_notification(user=request.user, title="Pro Membership Activated! 🌟", message=f"Congratulations! You've unlocked 1 week of ScholarConnect Pro using 200 points. Valid until {expiry_str}.", send_email=True)
+        from ai_assistant.policy import redeem
+        expiry = redeem(profile.pk)
+        profile.refresh_from_db()
+        expiry_str = expiry.isoformat()
         return Response({
-            "message": f"Successfully upgraded to Pro until {expiry_str}!",
+            "message": f"Pro AI available until {expiry_str}.",
             "remaining_points": profile.scholar_points,
             "expiry": expiry_str,
-            "is_pro": True,
+            "is_pro": profile.is_currently_pro,
             "profile": ProfileSerializer(profile).data
         })
 

@@ -166,5 +166,5 @@ showToast('Scholarship saved successfully!', 'success');
 ---
 
 ## 3. Admin Access
-- Admin emails are managed via the `.env` file on the backend (`ADMIN_EMAILS`).
+- Staff access requires an active Django staff account, its Firebase UID in `FIREBASE_ADMIN_UIDS` and a matching verified email. See `docs/STAFF_ACCESS.md`.
 - Mobile Admin Portal has an additional security layer using Django Admin credentials.

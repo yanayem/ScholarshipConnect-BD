@@ -13,7 +13,7 @@ class ScholarshipSerializer(serializers.ModelSerializer):
     class Meta:
         model = Scholarship
         fields = '__all__'
-        read_only_fields = ['submitted_by', 'created_at', 'updated_at']
+        read_only_fields = ['status', 'admin_note', 'submitted_by', 'created_at', 'updated_at']
 
     def validate_min_cgpa(self, value):
         # Handle cases where value might be empty string, None, or zero

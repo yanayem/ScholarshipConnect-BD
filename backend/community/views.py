@@ -69,9 +69,8 @@ class DiscussionRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView)
             if best_comment_id:
                 best_comment = discussion.comments.filter(id=best_comment_id).first()
                 if best_comment and best_comment.user != discussion.author:
-                    profile = best_comment.user.profile
-                    profile.scholar_points += 50
-                    profile.save()
+                    from scholarships.rewards import adjust_points
+                    adjust_points(best_comment.user, 50)
                     
                     discussion.points_awarded = True
                     discussion.save(update_fields=['points_awarded'])

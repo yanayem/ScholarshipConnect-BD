@@ -3,7 +3,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema, inline_serializer
-from django.conf import settings
 from .models import SavedScholarship, ScholarshipApplication, UserDocument
 from .serializers import (
     SavedScholarshipSerializer, 
@@ -44,10 +43,8 @@ class ScholarshipApplicationListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        admin_emails_str = getattr(settings, 'ADMIN_EMAILS', '')
-        admin_emails = [e.strip().lower() for e in admin_emails_str.split(',') if e.strip()]
         
-        is_admin = user.is_staff or user.is_superuser or (user.email and user.email.lower() in admin_emails) or self.request.query_params.get('admin') == 'true'
+        is_admin = user.is_staff
         if is_admin:
             valid_statuses = [
                 'Applied', 'applied', 'Submitted', 'submitted',
@@ -177,7 +174,7 @@ class UserDocumentListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         # Strict user isolation: Non-staff users can ONLY ever see their own documents.
         # Staff/Admins can see documents filtered by user_id parameter when reviewing student applications.
-        if user.is_staff or user.is_superuser:
+        if user.is_staff:
             user_id_param = self.request.query_params.get('user_id')
             if user_id_param:
                 return UserDocument.objects.filter(user_id=user_id_param).order_by('-created_at')
@@ -259,9 +256,7 @@ class ScholarshipApplicationUpdateView(APIView):
     )
     def get(self, request, pk):
         try:
-            admin_emails_str = getattr(settings, 'ADMIN_EMAILS', '')
-            admin_emails = [e.strip().lower() for e in admin_emails_str.split(',') if e.strip()]
-            is_admin = request.user.is_staff or request.user.is_superuser or (request.user.email and request.user.email.lower() in admin_emails)
+            is_admin = request.user.is_staff
             
             if is_admin:
                 application = ScholarshipApplication.objects.get(pk=pk)
@@ -280,9 +275,7 @@ class ScholarshipApplicationUpdateView(APIView):
     )
     def patch(self, request, pk):
         try:
-            admin_emails_str = getattr(settings, 'ADMIN_EMAILS', '')
-            admin_emails = [e.strip().lower() for e in admin_emails_str.split(',') if e.strip()]
-            is_admin = request.user.is_staff or request.user.is_superuser or (request.user.email and request.user.email.lower() in admin_emails)
+            is_admin = request.user.is_staff
 
             if not is_admin:
                 return Response({"error": "Only staff members can update status"}, status=status.HTTP_403_FORBIDDEN)

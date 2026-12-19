@@ -345,7 +345,7 @@ function SOPHelperContent() {
                   </span>
                   {user?.is_pro ? (
                     <span className="bg-amber-100 text-amber-700 text-[9px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                      <Crown size={10} /> PRO UNLIMITED
+                      <Crown size={10} /> PRO
                     </span>
                   ) : (
                     <Link href="/upgrade-pro" className="bg-amber-400 hover:bg-amber-500 text-slate-950 text-[9px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full transition-all">

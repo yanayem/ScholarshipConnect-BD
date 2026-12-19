@@ -371,17 +371,11 @@ class FirebaseAuthentication(authentication.BaseAuthentication):
         auth_header = request.META.get('HTTP_AUTHORIZATION')
         # ... token extraction ...
         try:
-            decoded_token = auth.verify_id_token(id_token)
-            uid = decoded_token.get('uid')
-            user, created = User.objects.get_or_create(username=uid, defaults={'email': email})
-            # Promotion to staff if email is in ADMIN_EMAILS
-            if email and email.lower() in admin_emails:
-                user.is_staff = True
-                user.is_superuser = True
-                user.save()
-            return (user, None)
-        except Exception as e:
-            raise exceptions.AuthenticationFailed(f"Auth failed: {str(e)}")
+            decoded_token = auth.verify_id_token(id_token, check_revoked=True)
+            # See backend/accounts/authentication.py for identity and role checks.
+            # Privileged accounts require a verified email and an approved UID.
+        except ValueError as exc:
+            raise exceptions.AuthenticationFailed("Invalid session.") from exc
 ```
 
 ### 3.2 Real-time Updates via Firebase Cloud Messaging (FCM)

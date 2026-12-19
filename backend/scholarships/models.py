@@ -67,3 +67,15 @@ class Scholarship(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class SubmissionDecision(models.Model):
+    # Retain the review even when a scholarship is removed from the catalog.
+    submission = models.IntegerField(unique=True)
+    reviewer = models.IntegerField()
+    contributor = models.IntegerField(null=True)
+    source = models.CharField(max_length=512, unique=True)
+    identity = models.CharField(max_length=600, unique=True)
+    points = models.IntegerField()
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

@@ -51,7 +51,7 @@ export default function CVReviewerScreen() {
                             onPress={() => router.push('/upgrade-pro')}
                         >
                             <MaterialIcons name="workspace-premium" size={16} color="#000" />
-                            <Text style={styles.proBannerText}>PRO FEATURE: Limited Credits. Upgrade for Unlimited Access.</Text>
+                            <Text style={styles.proBannerText}>Free includes 2 CV reviews per month. Pro includes 15.</Text>
                             <MaterialIcons name="chevron-right" size={16} color="#000" />
                         </TouchableOpacity>
                     )}
