@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, fetchSignInMethodsForEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider, fetchSignInMethodsForEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Lock, Mail, ArrowRight, Loader2, Sparkles, GraduationCap, Eye, EyeOff, AlertCircle, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 
@@ -77,16 +77,55 @@ function LoginForm() {
     }
   };
 
-  const handleGoogleLogin = async () => {
-    const provider = new GoogleAuthProvider();
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleHelp, setGoogleHelp] = useState("");
+  const redirectCheck = React.useRef(false);
+
+  useEffect(() => {
+    if (redirectCheck.current || !auth.app) return;
+    redirectCheck.current = true;
+    let pending = false;
     try {
+      pending = sessionStorage.getItem("google-login-pending") === "1";
+      sessionStorage.removeItem("google-login-pending");
+    } catch {
+      // Firebase may still recover a result when storage is restricted.
+    }
+    getRedirectResult(auth).then(result => {
+      if (result?.user) router.replace("/home");
+      else if (pending) setGoogleHelp("Google sign-in did not finish. Allow pop-ups for this site and try Google again.");
+    }).catch(() => {
+      setGoogleHelp("Google sign-in could not finish. Check your browser permissions or use email sign-in.");
+    });
+  }, [router]);
+
+  const handleGoogleLogin = async (sameTab: boolean) => {
+    if (loading || googleBusy) return;
+    const provider = new GoogleAuthProvider();
+    setGoogleBusy(true);
+    setGoogleHelp("");
+    try {
+      if (sameTab) {
+        sessionStorage.setItem("google-login-pending", "1");
+        await signInWithRedirect(auth, provider);
+        return;
+      }
       await signInWithPopup(auth, provider);
-      showToast('Logged in with Google!', 'success');
-      setTimeout(() => {
-        router.push('/home');
-      }, 800);
-    } catch (err: any) {
-      showToast(err.message || 'Google login failed.', 'error');
+      router.replace("/home");
+    } catch (error: unknown) {
+      if (sameTab) {
+        try { sessionStorage.removeItem("google-login-pending"); } catch { /* Storage blocked */ }
+      }
+      const code = error instanceof Object && "code" in error ? error.code : "";
+      if (code === "auth/popup-blocked") {
+        setGoogleHelp("Your browser blocked the Google window. Continue in this tab or allow pop-ups for this site and retry.");
+      } else if (code === "auth/unauthorized-domain") {
+        showToast("Google sign-in is not configured for this domain. Please contact support.");
+      } else if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+        setGoogleHelp("Google sign-in failed. Check your connection and browser permissions, then try again.");
+      }
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -213,7 +252,7 @@ function LoginForm() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || googleBusy}
               className="w-full bg-primary text-white py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:shadow-primary/30 hover:scale-[1.01] active:scale-95 transition-all flex items-center justify-center gap-3"
             >
               {loading ? <Loader2 className="animate-spin" size={20} /> : (
@@ -232,12 +271,23 @@ function LoginForm() {
 
           <div className="mt-8 grid grid-cols-1 gap-4">
             <button
-              onClick={handleGoogleLogin}
+              type="button"
+              disabled={loading || googleBusy}
+              onClick={() => handleGoogleLogin(false)}
               className="flex items-center justify-center gap-3 bg-white border border-slate-200 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest hover:bg-slate-50 transition-all active:scale-95 text-slate-700"
             >
               <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5" />
-              Google
+              {googleBusy ? "Connecting…" : "Google"}
             </button>
+            {googleHelp && (
+              <div role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-slate-700">
+                <p>{googleHelp}</p>
+                <button type="button" disabled={loading || googleBusy} onClick={() => handleGoogleLogin(true)}
+                  className="mt-3 font-bold text-teal-800 underline">
+                  Continue with Google in this tab
+                </button>
+              </div>
+            )}
           </div>
 
           <p className="mt-12 text-center text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">
