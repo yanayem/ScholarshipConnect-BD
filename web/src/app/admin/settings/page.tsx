@@ -23,6 +23,11 @@ export default function SettingsAdmin() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwStatus, setPwStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     if (!authLoading && (!user || !user.is_staff)) {
@@ -36,6 +41,53 @@ export default function SettingsAdmin() {
       setSaving(false);
       alert("System settings updated successfully!");
     }, 1500);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwStatus(null);
+
+    if (!oldPassword || !newPassword || !confirmPassword) {
+      setPwStatus({ type: 'error', text: 'Please fill in all password fields.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwStatus({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPwStatus({ type: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+
+    setPwLoading(true);
+    try {
+      const res = await apiService.changePassword({
+        old_password: oldPassword,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      });
+      if (res.ok) {
+        setPwStatus({ type: 'success', text: 'Admin password updated successfully!' });
+        setOldPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        const errData = res.data as Record<string, any>;
+        const msg =
+          errData?.detail ||
+          errData?.old_password?.[0] ||
+          errData?.new_password?.[0] ||
+          errData?.confirm_password?.[0] ||
+          errData?.error ||
+          'Failed to update password.';
+        setPwStatus({ type: 'error', text: String(msg) });
+      }
+    } catch {
+      setPwStatus({ type: 'error', text: 'Network error while updating password.' });
+    } finally {
+      setPwLoading(false);
+    }
   };
 
   if (authLoading || !user?.is_staff) return null;
@@ -54,6 +106,58 @@ export default function SettingsAdmin() {
         </header>
 
         <div className="space-y-8">
+            <section className="bg-white border border-slate-200 rounded-none p-10 shadow-sm">
+                <div className="flex items-center gap-4 mb-8">
+                    <Lock className="text-primary" size={24} />
+                    <h3 className="text-xl font-bold text-slate-900">Change Admin Password</h3>
+                </div>
+
+                <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
+                    {pwStatus && (
+                        <div className={`p-3 text-xs font-bold border ${pwStatus.type === 'success' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
+                            {pwStatus.text}
+                        </div>
+                    )}
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Current Password</label>
+                        <input
+                            type="password"
+                            value={oldPassword}
+                            onChange={(e) => setOldPassword(e.target.value)}
+                            className="w-full px-4 py-2.5 border border-slate-200 text-sm focus:outline-none focus:border-slate-900"
+                            placeholder="Enter current password"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">New Password</label>
+                        <input
+                            type="password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            className="w-full px-4 py-2.5 border border-slate-200 text-sm focus:outline-none focus:border-slate-900"
+                            placeholder="Enter new password (min 8 chars)"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Confirm New Password</label>
+                        <input
+                            type="password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            className="w-full px-4 py-2.5 border border-slate-200 text-sm focus:outline-none focus:border-slate-900"
+                            placeholder="Confirm new password"
+                        />
+                    </div>
+                    <button
+                        type="submit"
+                        disabled={pwLoading}
+                        className="px-6 py-2.5 bg-slate-900 text-white text-xs font-bold uppercase tracking-wider hover:bg-slate-800 disabled:opacity-50"
+                    >
+                        {pwLoading ? 'Updating...' : 'Update Password'}
+                    </button>
+                </form>
+            </section>
+
             <section className="bg-white border border-slate-200 rounded-none p-10 shadow-sm">
                 <div className="flex items-center gap-4 mb-8">
                     <ShieldCheck className="text-primary" size={24} />

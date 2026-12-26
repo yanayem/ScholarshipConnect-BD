@@ -77,6 +77,9 @@ const getHeaders = async (includeToken = true) => {
   };
 
   if (includeToken) {
+    if (typeof (auth as any).authStateReady === 'function') {
+      await (auth as any).authStateReady();
+    }
     const user = auth.currentUser;
     if (user) {
       try {

@@ -2,12 +2,27 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { signOut } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { getAvatarUrl } from '@/lib/api';
-import { ArrowRight, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, LogOut, ShieldCheck, User } from 'lucide-react';
 
 export default function AdminTopBar() {
   const { user } = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    try {
+      localStorage.removeItem('admin_verified');
+      await signOut(auth);
+    } catch (e) {
+      console.error('Logout error:', e);
+    } finally {
+      router.push('/login');
+    }
+  };
 
   const getRoleLabel = () => {
     if ((user as any)?.is_superuser) return 'Super Admin';
@@ -39,6 +54,15 @@ export default function AdminTopBar() {
           <ArrowRight size={13} className="rotate-180 text-slate-400" />
           <span>Exit to App</span>
         </Link>
+
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg border border-red-200 transition-colors"
+          title="Logout from Admin & App"
+        >
+          <LogOut size={13} />
+          <span>Logout</span>
+        </button>
 
         {user && (
           <Link

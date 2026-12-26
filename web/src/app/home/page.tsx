@@ -531,7 +531,7 @@ function MentorHome({ user, initials }: any) {
 }
 
 export default function UserHomePage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, firebaseUser, loading: authLoading } = useAuth();
   const { isMentorMode } = useMentorMode();
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -569,10 +569,10 @@ export default function UserHomePage() {
   const loading = !homeData && dataLoading;
 
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (!authLoading && !firebaseUser && !user) {
       router.push('/login');
     }
-  }, [user, authLoading, router]);
+  }, [user, firebaseUser, authLoading, router]);
 
   if (authLoading || !user) {
     return <PageSkeleton />;
